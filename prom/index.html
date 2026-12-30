@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Промышленная автоматизация — A78: системы управления оборудованием, модернизация АСУ</title>
+    <meta name="description" content="Проектирование и внедрение систем управления промышленным оборудованием: шкафы управления, ПЛК, панели оператора, SCADA. Модернизация устаревших и восстановление неисправных систем." />
+    <meta name="theme-color" content="#0b0f17" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Промышленная автоматизация — A78" />
+    <meta property="og:description" content="Новые системы управления оборудованием, модернизация и восстановление неисправных АСУ. Выезд инженера и обследование." />
+    <script>
+      // Тема до загрузки приложения: 9:00–20:00 светлая, иначе тёмная (часы — как в src/utils/theme.js).
+      (function () {
+        var t;
+        try { t = sessionStorage.getItem('myhome_theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') {
+          var h = new Date().getHours();
+          t = h >= 9 && h < 20 ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/prom/main.js"></script>
+  </body>
+</html>

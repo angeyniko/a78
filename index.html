@@ -3,12 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Умный дом под ключ — A78: свет, климат, безопасность в одном приложении</title>
-    <meta name="description" content="Умный дом под ключ: управление светом, отоплением, камерами и замком из Telegram и с телефона. Работает без интернета, без абонентской платы. Бесплатная консультация и расчёт стоимости." />
+    <title>A78 — промышленная и домашняя автоматизация</title>
+    <meta name="description" content="A78: системы управления промышленным оборудованием, модернизация и восстановление АСУ, умный дом под ключ. Выберите направление." />
     <meta name="theme-color" content="#0b0f17" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Умный дом под ключ — A78" />
-    <meta property="og:description" content="Свет, климат, камеры и замок в одном приложении. Работает без интернета. Рассчитайте стоимость за 1 минуту." />
+    <meta property="og:title" content="A78 — промышленная и домашняя автоматизация" />
+    <meta property="og:description" content="Системы управления оборудованием и умный дом под ключ. Проектирование, монтаж, модернизация." />
+    <script>
+      // Старые ссылки на разделы лендинга умного дома (/#quiz, /#faq…) ведут на /home/.
+      if (location.hash.length > 1) location.replace('/home/' + location.search + location.hash);
+    </script>
     <script>
       // Тема до загрузки приложения: 9:00–20:00 светлая, иначе тёмная (часы — как в src/utils/theme.js).
       (function () {
@@ -28,6 +32,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/portal/main.js"></script>
   </body>
 </html>

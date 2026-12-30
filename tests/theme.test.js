@@ -14,8 +14,8 @@ test('themeForTime: 9:00–19:59 светлая, остальное тёмная
   assert.equal(themeForTime(at(0)), 'dark');
 });
 
-test('index.html и configurator/index.html используют те же часы, что и theme.js', async () => {
-  for (const f of ['../index.html', '../configurator/index.html']) {
+test('страницы сайта (index, home, prom, configurator) используют те же часы, что и theme.js', async () => {
+  for (const f of ['../index.html', '../home/index.html', '../prom/index.html', '../configurator/index.html']) {
     const html = await readFile(new URL(f, import.meta.url), 'utf8');
     assert.ok(html.includes(`h >= ${DAY_START} && h < ${DAY_END}`), f);
   }

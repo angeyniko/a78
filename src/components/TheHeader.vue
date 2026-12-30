@@ -5,16 +5,29 @@ import { site } from '../config.js';
 import { openLead } from '../store.js';
 import { theme, toggleTheme } from '../composables/useTheme.js';
 
+const props = defineProps({
+  links: {
+    type: Array,
+    default: () => [
+      { href: '#demo', label: 'Демо' },
+      { href: '#features', label: 'Возможности' },
+      { href: '#packages', label: 'Пакеты' },
+      { href: '#compare', label: 'Почему мы' },
+      { href: '#steps', label: 'Как работаем' },
+      { href: '#faq', label: 'Вопросы' },
+    ],
+  },
+  tagline: { type: String, default: site.tagline },
+  icon: { type: String, default: 'home' },
+  ctaLabel: { type: String, default: 'Консультация' },
+  ctaLead: {
+    type: Object,
+    default: () => ({ type: 'consultation', title: 'Бесплатная консультация', source: 'шапка' }),
+  },
+});
+
 const scrolled = ref(false);
 const menuOpen = ref(false);
-const links = [
-  { href: '#demo', label: 'Демо' },
-  { href: '#features', label: 'Возможности' },
-  { href: '#packages', label: 'Пакеты' },
-  { href: '#compare', label: 'Почему мы' },
-  { href: '#steps', label: 'Как работаем' },
-  { href: '#faq', label: 'Вопросы' },
-];
 
 const onScroll = () => { scrolled.value = window.scrollY > 20; };
 onMounted(() => { onScroll(); window.addEventListener('scroll', onScroll, { passive: true }); });
@@ -22,7 +35,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 
 function cta() {
   menuOpen.value = false;
-  openLead({ type: 'consultation', title: 'Бесплатная консультация', source: 'шапка' });
+  openLead(props.ctaLead);
 }
 </script>
 
@@ -30,11 +43,11 @@ function cta() {
   <header class="header" :class="{ scrolled, open: menuOpen }">
     <div class="container header__in">
       <a href="#top" class="logo" @click="menuOpen = false">
-        <span class="logo__mark"><AppIcon name="home" :size="22" :stroke="2.2" /></span>
-        <span>{{ site.brand }}<small>{{ site.tagline }}</small></span>
+        <span class="logo__mark"><AppIcon :name="icon" :size="22" :stroke="2.2" /></span>
+        <span>{{ site.brand }}<small>{{ tagline }}</small></span>
       </a>
 
-      <nav class="nav" aria-label="Разделы">
+      <nav v-if="links.length" class="nav" aria-label="Разделы">
         <a v-for="l in links" :key="l.href" :href="l.href" @click="menuOpen = false">{{ l.label }}</a>
       </nav>
 
@@ -51,8 +64,8 @@ function cta() {
         >
           <AppIcon :name="theme === 'light' ? 'moon' : 'sun'" :size="20" />
         </button>
-        <button class="btn btn--primary btn--sm" @click="cta">Консультация</button>
-        <button class="burger" :aria-expanded="menuOpen" aria-label="Меню" @click="menuOpen = !menuOpen">
+        <button class="btn btn--primary btn--sm" @click="cta">{{ ctaLabel }}</button>
+        <button v-if="links.length" class="burger" :aria-expanded="menuOpen" aria-label="Меню" @click="menuOpen = !menuOpen">
           <AppIcon :name="menuOpen ? 'close' : 'menu'" :size="24" />
         </button>
       </div>
@@ -124,6 +137,10 @@ function cta() {
   font-size: 15px;
   font-weight: 600;
   color: var(--muted);
+}
+
+.nav a {
+  white-space: nowrap;
 }
 
 .nav a:hover {

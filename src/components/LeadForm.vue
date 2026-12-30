@@ -10,6 +10,7 @@ const props = defineProps({
   extra: { type: Object, default: () => ({}) },
   submitLabel: { type: String, default: 'Получить консультацию' },
   showComment: { type: Boolean, default: false },
+  commentPlaceholder: { type: String, default: 'Например: дом 150 м², идёт ремонт, интересуют свет и отопление' },
   source: { type: String, default: '' },
   // true — родитель сам показывает экран «спасибо» (получает ответ сервера в событии success)
   hideSuccess: { type: Boolean, default: false },
@@ -125,7 +126,7 @@ async function submit() {
           v-model="form.comment"
           rows="3"
           maxlength="1000"
-          placeholder="Например: дом 150 м², идёт ремонт, интересуют свет и отопление"
+          :placeholder="commentPlaceholder"
         />
       </div>
 

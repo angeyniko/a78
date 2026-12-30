@@ -3,14 +3,26 @@ import AppIcon from './AppIcon.vue';
 import { site } from '../config.js';
 import { openLead } from '../store.js';
 
-const steps = [
+const props = defineProps({
+  steps: {
+    type: Array,
+    default: () => [
   { icon: 'chat', title: 'Заявка и консультация', text: `Перезваниваем за ${site.responseTime}, выясняем задачи и бюджет. Бесплатно и без обязательств.` },
   { icon: 'ruler', title: 'Выезд и проект', text: 'Инженер осматривает объект, предлагает решение и составляет прозрачную смету.' },
   { icon: 'tool', title: 'Монтаж и настройка', text: 'Устанавливаем оборудование аккуратно, на любой стадии ремонта. Настраиваем сценарии под вас.' },
   { icon: 'smile', title: 'Обучение и поддержка', text: 'Показываем всей семье, как пользоваться. Остаёмся на связи и дорабатываем по вашим пожеланиям.' },
-];
+    ],
+  },
+  title: { type: String, default: 'От заявки до умного дома — 4 шага' },
+  lead: { type: String, default: 'Вы не разбираетесь в протоколах и контроллерах — это наша работа.' },
+  ctaLabel: { type: String, default: 'Оставить заявку на установку' },
+  ctaLead: {
+    type: Object,
+    default: () => ({ type: 'install', title: 'Заявка на установку', subtitle: 'Согласуем удобное время выезда инженера', source: 'как работаем' }),
+  },
+});
 
-const install = () => openLead({ type: 'install', title: 'Заявка на установку', subtitle: 'Согласуем удобное время выезда инженера', source: 'как работаем' });
+const install = () => openLead(props.ctaLead);
 </script>
 
 <template>
@@ -18,13 +30,13 @@ const install = () => openLead({ type: 'install', title: 'Заявка на ус
     <div class="container">
       <div v-reveal class="section-head section-head--center">
         <div class="eyebrow">Как мы работаем</div>
-        <h2 class="h2">От заявки до умного дома — 4 шага</h2>
-        <p class="lead">Вы не разбираетесь в протоколах и контроллерах — это наша работа.</p>
+        <h2 class="h2">{{ title }}</h2>
+        <p class="lead">{{ lead }}</p>
       </div>
 
-      <div class="steps">
+      <div class="steps" :class="{ 'steps--3': steps.length % 3 === 0 && steps.length % 4 !== 0 }">
         <div v-for="(s, i) in steps" :key="s.title" v-reveal="i * 90" class="step">
-          <div class="step__num">0{{ i + 1 }}</div>
+          <div class="step__num">{{ String(i + 1).padStart(2, '0') }}</div>
           <div class="step__icon"><AppIcon :name="s.icon" :size="26" /></div>
           <h3>{{ s.title }}</h3>
           <p>{{ s.text }}</p>
@@ -33,7 +45,7 @@ const install = () => openLead({ type: 'install', title: 'Заявка на ус
 
       <div v-reveal class="cta">
         <button class="btn btn--primary btn--lg" @click="install">
-          Оставить заявку на установку
+          {{ ctaLabel }}
           <AppIcon name="arrow" :size="20" :stroke="2.2" />
         </button>
       </div>
@@ -102,6 +114,15 @@ p {
 .cta {
   margin-top: 48px;
   text-align: center;
+}
+
+/* 6 шагов — сетка 3×2, без соединительной линии в конце ряда */
+.steps--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.steps--3 .step:nth-child(3n)::after {
+  display: none;
 }
 
 @media (max-width: 1024px) {

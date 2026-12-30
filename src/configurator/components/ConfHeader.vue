@@ -7,11 +7,11 @@ import { theme, toggleTheme } from '../../composables/useTheme.js';
 <template>
   <header class="header">
     <div class="container header__in">
-      <a href="/" class="logo">
+      <a href="/home/" class="logo">
         <span class="logo__mark"><AppIcon name="home" :size="20" :stroke="2.2" /></span>
         <span>{{ site.brand }}<small>конфигуратор</small></span>
       </a>
-      <a href="/#quiz" class="back"><AppIcon name="back" :size="18" :stroke="2.2" /><span>Быстрый расчёт</span></a>
+      <a href="/home/#quiz" class="back"><AppIcon name="back" :size="18" :stroke="2.2" /><span>Быстрый расчёт</span></a>
       <div class="actions">
         <a :href="site.phoneHref" class="phone"><AppIcon name="phone" :size="18" /><span>{{ site.phone }}</span></a>
         <button

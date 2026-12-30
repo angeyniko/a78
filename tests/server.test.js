@@ -22,6 +22,8 @@ before(async () => {
   await mkdir(path.join(dist, 'assets'), { recursive: true });
   await writeFile(path.join(dist, 'index.html'), '<h1>landing</h1>');
   await writeFile(path.join(dist, 'assets', 'app.js'), 'console.log(1)');
+  await mkdir(path.join(dist, 'prom'));
+  await writeFile(path.join(dist, 'prom', 'index.html'), '<h1>prom</h1>');
   await writeFile(path.join(dir, 'secret.txt'), 'secret');
   notified = [];
   const app = createApp({
@@ -65,6 +67,14 @@ test('validateLead: неизвестный тип и способ связи з�
   const r = validateLead({ ...good, type: 'hack', contact: 'pigeon' });
   assert.equal(r.lead.type, 'consultation');
   assert.equal(r.lead.contact, 'call');
+});
+
+test('validateLead: промышленная заявка — задача из списка, у других типов задача не сохраняется', () => {
+  const r = validateLead({ ...good, type: 'industrial', task: 'repair', quiz: undefined });
+  assert.equal(r.lead.type, 'industrial');
+  assert.equal(r.lead.task, 'Восстановление неисправной системы');
+  assert.equal(validateLead({ ...good, type: 'industrial', task: 'toString' }).lead.task, undefined);
+  assert.equal(validateLead({ ...good, task: 'repair' }).lead.task, undefined);
 });
 
 test('POST /api/leads сохраняет заявку и уведомляет', async () => {
@@ -130,6 +140,11 @@ test('статика: index, assets, SPA-фолбэк, защита от вых�
   assert.match(js.headers.get('cache-control'), /immutable/);
   assert.equal((await fetch(`${base}/some/page`)).status, 200);
   assert.equal((await fetch(`${base}/missing.png`)).status, 404);
+  const prom = await fetch(`${base}/prom/`);
+  assert.equal(await prom.text(), '<h1>prom</h1>');
+  const noSlash = await fetch(`${base}/prom?utm_source=x`, { redirect: 'manual' });
+  assert.equal(noSlash.status, 301);
+  assert.equal(noSlash.headers.get('location'), '/prom/?utm_source=x');
   const trav = await fetch(`${base}/..%2Fsecret.txt`);
   assert.notEqual(await trav.text(), 'secret');
 });
@@ -137,6 +152,9 @@ test('статика: index, assets, SPA-фолбэк, защита от вых�
 test('format: Telegram экранирует HTML, CSV защищён от формул', () => {
   const msg = leadToTelegram({ type: 'consultation', phone: '+1', contact: 'call', comment: '<b>x</b>' });
   assert.ok(msg.includes('&lt;b&gt;x&lt;/b&gt;'));
+  const prom = leadToTelegram({ type: 'industrial', phone: '+1', contact: 'call', task: 'Модернизация работающей системы' });
+  assert.match(prom, /🏭 <b>Новая заявка: Промышленная автоматизация<\/b>/);
+  assert.match(prom, /Задача: Модернизация работающей системы/);
   const csv = leadsToCsv([{ createdAt: 't', type: 'quiz', phone: '+375', name: '=HYPERLINK("x")' }]);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
 });

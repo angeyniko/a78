@@ -4,6 +4,14 @@ import AppIcon from './AppIcon.vue';
 import { site } from '../config.js';
 import { openLead } from '../store.js';
 
+defineProps({
+  label: { type: String, default: 'Бесплатная консультация' },
+  lead: {
+    type: Object,
+    default: () => ({ type: 'consultation', title: 'Бесплатная консультация', subtitle: site.offer, source: 'мобильная плашка' }),
+  },
+});
+
 // Нижняя плашка на телефоне: появляется после первого экрана, прячется у финальной формы.
 const visible = ref(false);
 function onScroll() {
@@ -19,9 +27,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
   <Transition name="bar">
     <div v-if="visible" class="bar">
       <a :href="site.phoneHref" class="call" aria-label="Позвонить"><AppIcon name="phone" :size="22" /></a>
-      <button class="btn btn--primary" @click="openLead({ type: 'consultation', title: 'Бесплатная консультация', subtitle: site.offer, source: 'мобильная плашка' })">
-        Бесплатная консультация
-      </button>
+      <button class="btn btn--primary" @click="openLead(lead)">{{ label }}</button>
     </div>
   </Transition>
 </template>

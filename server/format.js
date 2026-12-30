@@ -4,6 +4,7 @@ const TYPE_TITLES = {
   callback: 'Обратный звонок',
   quiz: 'Расчёт стоимости (квиз)',
   configurator: 'Конфигуратор',
+  industrial: 'Промышленная автоматизация',
 };
 const CONTACT_TITLES = { call: 'звонок', telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber' };
 
@@ -12,10 +13,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export function leadToTelegram(lead) {
   const lines = [
-    `🏠 <b>Новая заявка: ${esc(TYPE_TITLES[lead.type] || lead.type)}</b>`,
+    `${lead.type === 'industrial' ? '🏭' : '🏠'} <b>Новая заявка: ${esc(TYPE_TITLES[lead.type] || lead.type)}</b>`,
     `📞 ${esc(lead.phone)}${lead.name ? ' — ' + esc(lead.name) : ''}`,
     `💬 Связь: ${esc(CONTACT_TITLES[lead.contact] || lead.contact)}`,
   ];
+  if (lead.task) lines.push(`🛠 Задача: ${esc(lead.task)}`);
   if (lead.quiz) {
     const q = lead.quiz;
     if (q.objectType) lines.push(`🏡 Объект: ${esc(q.objectType)}${q.area ? `, ${q.area} м²` : ''}`);
@@ -37,7 +39,7 @@ export function leadToTelegram(lead) {
   return lines.join('\n');
 }
 
-const CSV_COLUMNS = ['createdAt', 'type', 'name', 'phone', 'contact', 'package', 'total', 'objectType', 'area', 'stage', 'features',
+const CSV_COLUMNS = ['createdAt', 'type', 'name', 'phone', 'contact', 'task', 'package', 'total', 'objectType', 'area', 'stage', 'features',
   'comment', 'utm_source', 'utm_medium', 'utm_campaign', 'page', 'ip'];
 
 function csvCell(v) {

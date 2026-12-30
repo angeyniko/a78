@@ -2,6 +2,22 @@
 import AppIcon from './AppIcon.vue';
 import LeadForm from './LeadForm.vue';
 import { site } from '../config.js';
+
+defineProps({
+  title: { type: String, default: 'Получите бесплатную консультацию и&nbsp;смету для&nbsp;вашего дома' },
+  lead: {
+    type: String,
+    default: `${site.offer}. Перезвоним за ${site.responseTime}, ответим на вопросы и предложим решение под ваш бюджет.`,
+  },
+  perks: {
+    type: Array,
+    default: () => ['Консультация ни к чему не обязывает', 'Смета с вариантами под разный бюджет', 'Можно начать с малого и расширять систему'],
+  },
+  formType: { type: String, default: 'consultation' },
+  formExtra: { type: Object, default: () => ({}) },
+  submitLabel: { type: String, default: 'Получить консультацию' },
+  commentPlaceholder: { type: String, default: undefined },
+});
 </script>
 
 <template>
@@ -10,13 +26,12 @@ import { site } from '../config.js';
     <div class="container final__in">
       <div v-reveal class="text">
         <div class="eyebrow">Начните сегодня</div>
-        <h2 class="h2">Получите бесплатную консультацию и&nbsp;смету для&nbsp;вашего дома</h2>
-        <p class="lead">{{ site.offer }}. Перезвоним за {{ site.responseTime }}, ответим на вопросы и предложим решение под ваш бюджет.</p>
+        <!-- title — текст из кода страницы (не от посетителя), в нём есть &nbsp; -->
+        <h2 class="h2" v-html="title" />
+        <p class="lead">{{ lead }}</p>
 
         <ul class="perks">
-          <li><AppIcon name="check" :size="20" :stroke="2.6" />Консультация ни к чему не обязывает</li>
-          <li><AppIcon name="check" :size="20" :stroke="2.6" />Смета с вариантами под разный бюджет</li>
-          <li><AppIcon name="check" :size="20" :stroke="2.6" />Можно начать с малого и расширять систему</li>
+          <li v-for="p in perks" :key="p"><AppIcon name="check" :size="20" :stroke="2.6" />{{ p }}</li>
         </ul>
 
         <div class="contacts">
@@ -34,7 +49,15 @@ import { site } from '../config.js';
       <div v-reveal="100" class="form card">
         <h3>Оставьте заявку</h3>
         <p class="form__sub"><AppIcon name="clock" :size="16" />{{ site.workHours }}</p>
-        <LeadForm type="consultation" :show-comment="true" submit-label="Получить консультацию" source="финальная форма" />
+        <slot name="before-form" />
+        <LeadForm
+          :type="formType"
+          :extra="formExtra"
+          :show-comment="true"
+          :submit-label="submitLabel"
+          :comment-placeholder="commentPlaceholder"
+          source="финальная форма"
+        />
       </div>
     </div>
   </section>

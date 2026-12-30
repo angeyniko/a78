@@ -32,7 +32,7 @@ const nextLabel = computed(() => {
       <div v-if="state.loadError" class="state card">
         <AppIcon name="info" :size="32" />
         <p>{{ state.loadError }}</p>
-        <a class="btn btn--primary" href="/">На главную</a>
+        <a class="btn btn--primary" href="/home/">На главную</a>
       </div>
 
       <div v-else-if="!state.catalog" class="state">

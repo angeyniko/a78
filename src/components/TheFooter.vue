@@ -2,6 +2,11 @@
 import AppIcon from './AppIcon.vue';
 import { site } from '../config.js';
 
+defineProps({
+  title: { type: String, default: `${site.tagline} под ключ` },
+  icon: { type: String, default: 'home' },
+});
+
 const year = new Date().getFullYear();
 </script>
 
@@ -9,9 +14,9 @@ const year = new Date().getFullYear();
   <footer class="footer">
     <div class="container footer__in">
       <div class="brand">
-        <span class="mark"><AppIcon name="home" :size="18" :stroke="2.2" /></span>
+        <span class="mark"><AppIcon :name="icon" :size="18" :stroke="2.2" /></span>
         <div>
-          <b>{{ site.brand }}</b> — {{ site.tagline }} под ключ
+          <b>{{ site.brand }}</b> — {{ title }}
           <small>{{ site.company }}</small>
         </div>
       </div>
@@ -19,6 +24,10 @@ const year = new Date().getFullYear();
         <a :href="site.phoneHref">{{ site.phone }}</a>
         <a :href="`mailto:${site.email}`">{{ site.email }}</a>
         <a href="/privacy.html" target="_blank">Политика обработки данных</a>
+      </div>
+      <div class="links links--dirs">
+        <a href="/home/">Домашняя автоматизация</a>
+        <a href="/prom/">Промышленная автоматизация</a>
       </div>
       <div class="copy">© {{ year }} {{ site.brand }}. {{ site.city }}</div>
     </div>

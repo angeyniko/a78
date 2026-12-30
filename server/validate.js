@@ -1,6 +1,13 @@
 import { isValidPhone, phoneDigits } from '../src/utils/phone.js';
 
-export const LEAD_TYPES = ['consultation', 'install', 'callback', 'quiz', 'configurator'];
+export const LEAD_TYPES = ['consultation', 'install', 'callback', 'quiz', 'configurator', 'industrial'];
+// Задачи промышленной автоматизации (заявки со страницы /prom/).
+export const INDUSTRIAL_TASKS = {
+  new: 'Новая система управления',
+  modernize: 'Модернизация работающей системы',
+  repair: 'Восстановление неисправной системы',
+  service: 'Сервис и сопровождение',
+};
 export const CONTACT_METHODS = ['call', 'telegram', 'whatsapp', 'viber'];
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
@@ -50,6 +57,7 @@ export function validateLead(body) {
     phone: '+' + phoneDigits(body.phone),
     contact,
     package: str(body.package, 40),
+    task: type === 'industrial' && Object.hasOwn(INDUSTRIAL_TASKS, body.task) ? INDUSTRIAL_TASKS[body.task] : '',
     comment: str(body.comment, 1000),
     quiz: cleanQuiz(body.quiz),
     utm: cleanUtm(body.utm),

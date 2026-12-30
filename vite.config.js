@@ -41,8 +41,9 @@ function leadsApi() {
       });
       server.middlewares.use((req, res, next) => {
         if (req.url.startsWith('/api/')) return app(req, res);
-        if (req.url === '/configurator' || req.url.startsWith('/configurator?')) {
-          res.writeHead(301, { Location: req.url.replace('/configurator', '/configurator/') });
+        const section = req.url.match(/^\/(configurator|home|prom)(\?.*)?$/);
+        if (section) {
+          res.writeHead(301, { Location: `/${section[1]}/${section[2] || ''}` });
           return res.end();
         }
         return next();
@@ -57,6 +58,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve('index.html'),
+        home: path.resolve('home/index.html'),
+        prom: path.resolve('prom/index.html'),
         configurator: path.resolve('configurator/index.html'),
       },
     },

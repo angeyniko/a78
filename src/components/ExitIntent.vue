@@ -3,6 +3,18 @@ import { onMounted, onBeforeUnmount } from 'vue';
 import { openLead, leadModal } from '../store.js';
 import { wasLeadSent, trackGoal } from '../composables/useLead.js';
 
+const props = defineProps({
+  lead: {
+    type: Object,
+    default: () => ({
+      type: 'callback',
+      title: 'Остались вопросы?',
+      subtitle: 'Оставьте номер — инженер перезвонит в удобное время и бесплатно подскажет, с чего начать.',
+      source: 'окно при уходе',
+    }),
+  },
+});
+
 // Компьютер: если человек ведёт курсор к закрытию вкладки — один раз за сессию
 // предлагаем перезвонить. Не раньше чем через 20 секунд и не после отправленной заявки.
 const KEY = 'myhome_exit_shown';
@@ -17,12 +29,7 @@ function onLeave(e) {
   if (Date.now() - startedAt < 20000 || leadModal.open || shown() || wasLeadSent()) return;
   try { sessionStorage.setItem(KEY, '1'); } catch { /* нет хранилища */ }
   trackGoal('exit_intent');
-  openLead({
-    type: 'callback',
-    title: 'Остались вопросы?',
-    subtitle: 'Оставьте номер — инженер перезвонит в удобное время и бесплатно подскажет, с чего начать.',
-    source: 'окно при уходе',
-  });
+  openLead(props.lead);
 }
 
 onMounted(() => {

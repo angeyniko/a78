@@ -175,7 +175,14 @@ export function createApp({
     if (!file.startsWith(root)) return send(res, 403, 'Forbidden');
     try {
       const s = await stat(file);
-      if (s.isDirectory()) file = path.join(file, 'index.html');
+      if (s.isDirectory()) {
+        // /prom → /prom/: страницы разделов открываются по адресу со слешем на конце.
+        if (!url.pathname.endsWith('/')) {
+          res.writeHead(301, { Location: url.pathname + '/' + url.search });
+          return res.end();
+        }
+        file = path.join(file, 'index.html');
+      }
     } catch {
       file = path.extname(rel) ? null : path.join(root, 'index.html');
     }
