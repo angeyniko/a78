@@ -3,7 +3,6 @@ import TheHeader from '../components/TheHeader.vue';
 import TheFooter from '../components/TheFooter.vue';
 import LeadModal from '../components/LeadModal.vue';
 import AppIcon from '../components/AppIcon.vue';
-import { site } from '../config.js';
 
 const directions = [
   {
@@ -38,7 +37,6 @@ const directions = [
     <div class="portal__bg" aria-hidden="true" />
     <div class="container portal__in">
       <div class="portal__head">
-        <div class="badge"><span class="pulse-dot" />{{ site.brand }} · {{ site.city }}</div>
         <h1>Автоматизация, которая <span class="grad-text">работает на&nbsp;вас</span></h1>
         <p class="portal__sub">Выберите направление: управление промышленным оборудованием или умный дом.</p>
       </div>
@@ -92,20 +90,6 @@ const directions = [
 .portal__head {
   text-align: center;
   margin-bottom: 56px;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--fill);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-bottom: 26px;
 }
 
 h1 {
