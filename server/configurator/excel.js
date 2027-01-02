@@ -3,6 +3,9 @@
 // по ней связаны устройства, группы, функции и пресеты квиза.
 import ExcelJS from 'exceljs';
 import { validateCatalog } from './catalog.js';
+import { SUB_PERIODS } from '../../src/configurator/rules.js';
+
+const subHeader = (m) => `Подписка: цена за ${m === 12 ? 'год' : m === 1 ? 'месяц' : `${m} мес.`}`;
 
 const YES = new Set(['да', 'yes', 'true', '1', 'x', '+', 'д', 'y']);
 const ACCENT = 'FFFFE3B8';
@@ -60,6 +63,7 @@ export async function catalogToXlsx(catalog) {
     '• «Условная цена» = «да» — цена ещё не проверена; уберите отметку после ввода реальной цены.',
     '• Лимит пустой — устройства группы в пакете недоступны. У пакета «без ограничений» лимитов нет.',
     '• Функции: «Доп. опция» = «да» — не входит ни в один пакет (колонку «Пакеты» оставьте пустой), доступна во всех за доп. плату, по умолчанию выключена.',
+    '• Подписка: заполните цены в колонках «Подписка: цена за …» (можно не все периоды), колонку «Цена» оставьте пустой. Подписка показывается отдельно и в итог не входит.',
     '• «Парное устройство» — id второго устройства пары (указывается у обоих). Пара выбирается вместе; платит выбранное первым, второе — 0.',
     '• Цены — в базовой валюте (лист «Валюта»). Дробная часть — через запятую или точку.',
     '',
@@ -150,11 +154,13 @@ export async function catalogToXlsx(catalog) {
     { key: 'addon', header: 'Доп. опция за доп. плату (да/нет)', width: 14 },
     { key: 'requires', header: 'Требует (id групп/устройств через запятую)', width: 20 },
     { key: 'price', header: 'Цена (в стоимость системы)', width: 14, money: true },
+    ...SUB_PERIODS.map((m) => ({ key: `sub:${m}`, header: subHeader(m), width: 13, money: true })),
     { key: 'todo', header: 'Условная цена (да/нет)', width: 11 },
     { key: 'description', header: 'Описание', width: 60, wrap: true },
   ], catalog.functions.map((f) => ({
     id: f.id, name: f.name, packages: list(f.packages), addon: yes(f.addon), requires: list(f.requires),
-    price: f.price, todo: yes(f.todo), description: f.description || '',
+    price: f.price ?? '', todo: yes(f.todo), description: f.description || '',
+    ...Object.fromEntries(SUB_PERIODS.map((m) => [`sub:${m}`, f.subscription?.[m] ?? ''])),
   })));
 
   sheet(wb, 'Квиз', [
@@ -358,13 +364,24 @@ export async function xlsxToCatalog(buffer, { base = {} } = {}) {
     { key: 'addon', header: 'Доп. опция за доп. плату (да/нет)', optional: true },
     { key: 'requires', header: 'Требует (id групп/устройств через запятую)', optional: true },
     { key: 'price', header: 'Цена (в стоимость системы)' }, { key: 'todo', header: 'Условная цена (да/нет)', optional: true },
+    ...SUB_PERIODS.map((m) => ({ key: `sub:${m}`, header: subHeader(m), optional: true })),
     { key: 'description', header: 'Описание', optional: true },
   ], errors);
   for (const { row, values } of fn.rows || []) {
     const f = {
       id: text(values.id), name: text(values.name), description: text(values.description) || undefined,
-      packages: splitList(values.packages), price: num(values.price, `Функции, строка ${row}, цена`, errors),
+      packages: splitList(values.packages),
     };
+    const sub = {};
+    for (const m of SUB_PERIODS) {
+      const v = values[`sub:${m}`];
+      if (text(v) !== '') {
+        const n = num(v, `Функции, строка ${row}, ${subHeader(m).toLowerCase()}`, errors);
+        if (n !== undefined) sub[m] = n;
+      }
+    }
+    if (Object.keys(sub).length) f.subscription = sub;
+    else f.price = num(values.price, `Функции, строка ${row}, цена`, errors);
     const req = splitList(values.requires);
     if (req.length) f.requires = req;
     if (f.description === undefined) delete f.description;

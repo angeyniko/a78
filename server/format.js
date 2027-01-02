@@ -43,6 +43,9 @@ export function leadToTelegram(lead) {
         lines.push(`• ${esc(s.name)} — ${s.lines.some((l) => l.onRequest) ? 'по запросу' : money(s.total)}${esc(items)}`);
       }
     }
+    for (const x of q.subscriptions || []) {
+      lines.push(`🔁 <b>Подписка</b> (не в итоге): ${esc(x.name)} — ${money(x.price)} / ${esc(x.period)}`);
+    }
   }
   if (lead.comment) lines.push(`📝 ${esc(lead.comment)}`);
   if (lead.utm) lines.push(`📈 ${esc(Object.entries(lead.utm).map(([k, v]) => `${k}=${v}`).join(' '))}`);

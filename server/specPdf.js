@@ -172,6 +172,20 @@ export async function buildSpecPdf(lead, { site, currency } = {}) {
     y += 16;
   }
 
+  // --- подписки: регулярный платёж, в итог не входит ---
+  if (quote.subscriptions?.length) {
+    ensure(40 + quote.subscriptions.length * 18);
+    y += 6;
+    doc.font('b').fontSize(11).fillColor(C.text).text('Подписка', left, y);
+    doc.font('r').fontSize(9).fillColor(C.muted).text('регулярный платёж, в итог не входит', left, y + 2, { width, align: 'right' });
+    y += 18;
+    for (const x of quote.subscriptions) {
+      doc.font('r').fontSize(10).fillColor(C.text).text(x.name, left, y, { width: width - 160 });
+      doc.text(`${m(round2(x.price * spec.rate))} / ${x.period}`, left, y, { width, align: 'right' });
+      y += 18;
+    }
+  }
+
   y += 10;
   const notes = [
     'Расчёт предварительный. Окончательная стоимость — после осмотра объекта инженером.',

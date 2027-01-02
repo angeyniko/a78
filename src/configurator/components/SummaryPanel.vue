@@ -103,6 +103,14 @@ function reset() {
         <small v-if="state.quoteError" class="err">{{ state.quoteError }}</small>
       </div>
 
+      <div v-if="q?.subscriptions?.length" class="subs">
+        <div class="subs__head">Подписка <small>отдельно от итога</small></div>
+        <div v-for="x in q.subscriptions" :key="x.id" class="subs__row">
+          <span>{{ x.name }}</span>
+          <b>{{ money(x.price) }} / {{ x.period }}</b>
+        </div>
+      </div>
+
       <div v-if="q?.cheaper" class="cheaper">
         <AppIcon name="wallet" :size="20" />
         <div>
@@ -425,5 +433,39 @@ select {
 
 .view:hover {
   color: var(--accent);
+}
+.subs {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-2);
+  font-size: 14px;
+}
+
+.subs__head {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.subs__head small {
+  margin-left: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.subs__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.subs__row b {
+  white-space: nowrap;
 }
 </style>

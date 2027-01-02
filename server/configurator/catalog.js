@@ -1,5 +1,6 @@
 import { readFile, writeFile, rename, mkdir, copyFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { SUB_PERIODS } from '../../src/configurator/rules.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
@@ -66,7 +67,15 @@ export function validateCatalog(c) {
     } else if (!Array.isArray(f.packages) || !f.packages.length) err(`функция ${f.id}: нет packages`);
     for (const p of f.packages || []) if (!pkgIds.has(p)) err(`функция ${f.id}: неизвестный пакет ${p}`);
     for (const r of f.requires || []) if (!groupIds.has(r) && !devIds.has(r)) err(`функция ${f.id}: requires «${r}» — нет такой группы или устройства`);
-    if (!isNum(f.price)) err(`функция ${f.id}: нет цены`);
+    if (f.subscription != null) {
+      if (!f.addon) err(`функция ${f.id}: подписка возможна только у доп. опции (addon)`);
+      const keys = typeof f.subscription === 'object' ? Object.keys(f.subscription) : [];
+      if (!keys.length) err(`функция ${f.id}: у подписки нет цен`);
+      for (const k of keys) {
+        if (!SUB_PERIODS.includes(Number(k))) err(`функция ${f.id}: период подписки ${k} — допустимы ${SUB_PERIODS.join(', ')} мес.`);
+        if (!isNum(f.subscription[k])) err(`функция ${f.id}: цена подписки за ${k} мес. должна быть числом ≥ 0`);
+      }
+    } else if (!isNum(f.price)) err(`функция ${f.id}: нет цены`);
   }
   for (const [feature, preset] of Object.entries(c.quizPresets || {})) {
     for (const id of Object.keys(preset)) if (!devIds.has(id)) err(`quizPresets «${feature}»: нет устройства ${id}`);

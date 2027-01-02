@@ -175,7 +175,7 @@ test('публичные данные не содержат цен позици�
   const pub = publicCatalog(catalog);
   const { packages, functions, ...rest } = pub;
   assert.ok(!JSON.stringify(rest).includes('"price"') && !JSON.stringify(pub).includes('"setup"'), 'цены устройств скрыты');
-  assert.ok(functions.every((f) => (f.price != null) === !!f.addon), 'у функций цена видна только у доп. опций');
+  assert.ok(functions.every((f) => (f.price != null || !!f.subscription) === !!f.addon), 'у функций цена видна только у доп. опций');
   assert.equal(packages[0].equipmentTotal, equipmentTotal(catalog, 1), 'оборудование пакета — открыто, с ценами');
   assert.ok(packages[0].equipment.every((i) => i.name && i.price > 0));
   assert.equal(packages[0].fromPrice, undefined);
@@ -231,7 +231,7 @@ test('публичный расчёт: у устройств — сумма ст
   assert.ok(pq.sections.filter((s) => s.part === 'system').every((s) => s.items.every((i) => i.total === undefined && i.price === undefined)));
 });
 
-test('доп. опция: ни в одном пакете, по умолчанию выключена, включается в любом пакете за доп. плату', () => {
+test('доп. опция-подписка: ни в одном пакете, выключена по умолчанию, период на выбор, в итог не входит', () => {
   const fn = catalog.functions.find((f) => f.id === 'web_remote');
   assert.equal(fn.addon, true);
   assert.equal(catalog.functions.find((f) => f.id === 'web_control').name, 'Веб-приложение (локальное управление)');
@@ -240,20 +240,30 @@ test('доп. опция: ни в одном пакете, по умолчани
 
   const base = { package: 'base', devices: { sensor_door: 1 } };
   const off = computeQuote(catalog, base);
-  assert.ok(!off.sections.some((s) => s.id === 'addons'), 'по умолчанию выключена');
+  assert.deepEqual(off.subscriptions, [], 'по умолчанию выключена');
   const on = computeQuote(catalog, { ...base, addons: ['web_remote', 'notify', 'ghost'] });
   assert.deepEqual(on.config.addons, ['web_remote'], 'включить можно только доп. опции');
+  assert.equal(on.config.periods.web_remote, 1, 'период по умолчанию — самый короткий');
   assert.equal(on.package, 'base', 'пакет не меняется');
-  assert.equal(on.parts[0].total, off.parts[0].total + fn.price, 'цена — в стоимости системы');
-  assert.equal(on.sections.find((s) => s.id === 'addons').lines[0].name, fn.name);
-  assert.equal(computeQuote(catalog, { addons: ['web_remote'] }).total, 0, 'без устройств — не считается');
-  assert.equal(computeQuote(catalog, { ...base, addons: ['web_remote'] }).cheaper, null);
+  assert.equal(on.total, off.total, 'в итог не входит');
+  assert.deepEqual(on.subscriptions, [{ id: 'web_remote', name: fn.name, months: 1, period: 'месяц', price: fn.subscription['1'] }]);
+
+  const year = computeQuote(catalog, { ...base, addons: ['web_remote'], periods: { web_remote: 12 } });
+  assert.equal(year.subscriptions[0].price, fn.subscription['12']);
+  assert.equal(year.subscriptions[0].period, 'год');
+  assert.equal(computeQuote(catalog, { ...base, addons: ['web_remote'], periods: { web_remote: 5 } }).config.periods.web_remote, 1, 'неизвестный период → самый короткий');
 
   const pub = publicCatalog(catalog).functions.find((f) => f.id === 'web_remote');
-  assert.equal(pub.price, fn.price, 'цена доп. опции видна посетителю');
+  assert.deepEqual(pub.subscription.map((p) => p.months), [1, 3, 6, 12], 'цены периодов видны посетителю');
+  assert.equal(publicQuote(year).subscriptions[0].price, fn.subscription['12']);
+  assert.match(leadToTelegram({ type: 'configurator', phone: '+375291234567', configurator: { quote: year } }), /Подписка.*год/);
+
   const bad = structuredClone(catalog);
   bad.functions.find((f) => f.id === 'web_remote').packages = ['base'];
-  assert.match(validateCatalog(bad).join('\n'), /доп\. опция/);
+  bad.functions.find((f) => f.id === 'web_remote').subscription = { 2: 10 };
+  const errs = validateCatalog(bad).join('\n');
+  assert.match(errs, /доп\. опция/);
+  assert.match(errs, /период подписки 2/);
 });
 
 test('квиз → конфигурация по пресетам', () => {

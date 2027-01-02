@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed } from 'vue';
 import AppIcon from '../../components/AppIcon.vue';
-import { state, currentPackage, toggleFunction, toggleAddon, addCustom, removeCustom, goStep, steps } from '../store.js';
+import { state, currentPackage, toggleFunction, toggleAddon, setPeriod, addCustom, removeCustom, goStep, steps } from '../store.js';
 import { formatMoney } from '../money.js';
+import { periodLabel } from '../rules.js';
 import { functionInPackage, requirementsMet, getGroup, getDevice, minPackageForFunction, getPackage, MAX_CUSTOM, MAX_CUSTOM_LEN } from '../rules.js';
 
 const cat = computed(() => state.catalog);
@@ -10,6 +11,8 @@ const inPkg = computed(() => cat.value.functions.filter((f) => functionInPackage
 const higher = computed(() => cat.value.functions.filter((f) => !f.addon && !functionInPackage(f, currentPackage.value.id)));
 const addons = computed(() => cat.value.functions.filter((f) => f.addon));
 const addonOn = (f) => state.config.addons.includes(f.id);
+const periodOn = (f) => state.config.periods?.[f.id] ?? f.subscription?.[0]?.months;
+const perMonth = (p) => formatMoney(Math.round((p.price / p.months) * 100) / 100, cat.value.currency.base);
 
 const isOn = (f) => !state.config.disabledFunctions.includes(f.id) && requirementsMet(cat.value, state.config, f);
 const needs = (f) => (requirementsMet(cat.value, state.config, f) ? '' : f.requires.map((r) => getGroup(cat.value, r)?.name || getDevice(cat.value, r)?.name).join(' или '));
@@ -66,7 +69,26 @@ function add() {
           <div class="fn__text">
             <b>{{ f.name }}</b>
             <p>{{ f.description }}</p>
-            <span class="price">+{{ formatMoney(f.price, cat.currency.base) }} · доступно в любом пакете</span>
+            <template v-if="f.subscription">
+              <span class="price">Подписка · доступно в любом пакете · в итог не входит</span>
+              <div class="periods" role="radiogroup" :aria-label="`Период подписки: ${f.name}`">
+                <button
+                  v-for="p in f.subscription"
+                  :key="p.months"
+                  type="button"
+                  role="radio"
+                  class="period"
+                  :class="{ on: addonOn(f) && periodOn(f) === p.months }"
+                  :aria-checked="addonOn(f) && periodOn(f) === p.months"
+                  @click="setPeriod(f.id, p.months)"
+                >
+                  <span>{{ periodLabel(p.months) }}</span>
+                  <b>{{ formatMoney(p.price, cat.currency.base) }}</b>
+                  <small v-if="p.months > 1">{{ perMonth(p) }}/мес.</small>
+                </button>
+              </div>
+            </template>
+            <span v-else class="price">+{{ formatMoney(f.price, cat.currency.base) }} · доступно в любом пакете</span>
           </div>
           <button
             class="switch"
@@ -321,5 +343,54 @@ h3 {
   font-size: 13px;
   font-weight: 700;
   color: var(--accent);
+}
+.periods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.period {
+  display: grid;
+  gap: 2px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.period span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.period b {
+  font-size: 15px;
+}
+
+.period small {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.period:hover {
+  border-color: var(--hover-line);
+}
+
+.period.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+@media (max-width: 560px) {
+  .periods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

@@ -1,5 +1,5 @@
 import {
-  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, activeAddons, getPackage, sortedPackages, isFree,
+  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, activeAddons, activeSubscriptions, subscriptionPeriods, periodLabel, getPackage, sortedPackages, isFree,
 } from '../../src/configurator/rules.js';
 import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 
@@ -9,6 +9,7 @@ import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 //  • устройства — цена самих устройств (price × кол-во);
 //  • оборудование — общее управление по уровню пакета (equipment[уровень]);
 //    считается, когда выбран пакет или хотя бы одно устройство.
+// Подписки (доп. опции с subscription) — отдельно: в стоимость системы и итог не входят.
 // Второе устройство пары (config.linked) — бесплатно: 0 и в устройствах, и в настройке.
 // Пока ничего не выбрано — всё 0.
 export const PARTS = [
@@ -109,6 +110,10 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
     }
   }
 
+  const subscriptions = activeSubscriptions(catalog, config).map((x) => ({
+    id: x.fn.id, name: x.fn.name, months: x.months, period: periodLabel(x.months), price: x.price,
+  }));
+
   return {
     config: { ...config, package: config.package && !adjusted ? config.package : config.package ? pkgId : null },
     package: pkgId,
@@ -121,6 +126,7 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
     sections,
     total,
     totals,
+    subscriptions,
     isFrom: sections.some((s) => s.id === 'custom'),
     cheaper,
     currency: catalog.currency.base,
@@ -168,7 +174,7 @@ export function publicCatalog(catalog) {
     // доп. опции — с ценой: посетитель решает, платить ли за них
     functions: catalog.functions.map((f) => ({
       id: f.id, name: f.name, description: f.description, packages: f.packages || [], requires: f.requires || [],
-      ...(f.addon ? { addon: true, price: f.price } : {}),
+      ...(f.addon ? { addon: true, ...(f.subscription ? { subscription: subscriptionPeriods(f) } : { price: f.price }) } : {}),
     })),
     quizPresets: catalog.quizPresets || {},
   };

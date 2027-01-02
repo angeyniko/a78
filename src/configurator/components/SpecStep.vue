@@ -77,6 +77,22 @@ const EMPTY = {
         </p>
       </div>
 
+      <div v-if="q.subscriptions?.length" class="subs">
+        <header>
+          <div>
+            <h3>Подписка</h3>
+            <small>Регулярный платёж — в итог не входит</small>
+          </div>
+          <button class="edit" @click="goStep(stepIndex('functions'))">Изменить</button>
+        </header>
+        <ul>
+          <li v-for="x in q.subscriptions" :key="x.id">
+            <span>{{ x.name }}</span>
+            <b>{{ formatMoney(x.price, base) }} / {{ x.period }}</b>
+          </li>
+        </ul>
+      </div>
+
       <p class="note">
         <AppIcon name="info" :size="16" />
         Предварительный расчёт. Стоимость системы — подключение и настройка устройств и функции, стоимость устройств —
@@ -291,5 +307,45 @@ li {
   font-size: 12px;
   font-weight: 700;
   color: var(--ok);
+}
+.subs {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px dashed var(--line-2);
+}
+
+.subs header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.subs h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.subs small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.subs ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.subs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.subs li b {
+  white-space: nowrap;
 }
 </style>

@@ -267,6 +267,12 @@ export function toggleAddon(fnId) {
   state.config = { ...state.config, addons: on ? state.config.addons.filter((id) => id !== fnId) : [...state.config.addons, fnId] };
 }
 
+/** Период подписки (мес.). Выбор периода включает подписку. */
+export function setPeriod(fnId, months) {
+  const addons = state.config.addons.includes(fnId) ? state.config.addons : [...state.config.addons, fnId];
+  state.config = { ...state.config, addons, periods: { ...state.config.periods, [fnId]: months } };
+}
+
 export function addCustom(text) {
   const t = text.trim();
   if (!t) return;

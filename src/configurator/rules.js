@@ -7,6 +7,7 @@
 //   disabledFunctions: ['tg_control'], // функции пакета, которые посетитель отключил
 //   addons: ['web_remote'],         // включённые доп. опции (функции addon: true — не входят ни в один пакет,
 //                                   // доступны во всех за доп. плату, по умолчанию выключены)
+//   periods: { web_remote: 3 },     // выбранный период подписки, мес. (для опций с subscription)
 //   custom: ['Сауна: контроль температуры'], // свои пожелания (только в пакете без ограничений)
 //   linked: { sensor_humidity: 'sensor_temp' } } // парные устройства: второе из пары → первое (второе бесплатно)
 //
@@ -17,6 +18,19 @@
 export const MAX_QTY = 999;
 export const MAX_CUSTOM = 20;
 export const MAX_CUSTOM_LEN = 200;
+
+/** Периоды подписки, мес. Цены — в каталоге: functions[].subscription = { "1": 30, "3": 80, ... }. */
+export const SUB_PERIODS = [1, 3, 6, 12];
+
+export function periodLabel(months) {
+  return months === 12 ? 'год' : months === 1 ? 'месяц' : `${months} мес.`;
+}
+
+/** Периоды подписки функции с ценами (только заданные в каталоге), по возрастанию. */
+export function subscriptionPeriods(fn) {
+  if (!fn?.subscription) return [];
+  return SUB_PERIODS.filter((m) => Number.isFinite(fn.subscription[m])).map((m) => ({ months: m, price: fn.subscription[m] }));
+}
 
 export function sortedPackages(catalog) {
   return [...catalog.packages].sort((a, b) => a.level - b.level);
@@ -62,7 +76,7 @@ export function groupCounts(catalog, config) {
 }
 
 export function emptyConfig() {
-  return { package: null, devices: {}, disabledFunctions: [], addons: [], custom: [], linked: {} };
+  return { package: null, devices: {}, disabledFunctions: [], addons: [], periods: {}, custom: [], linked: {} };
 }
 
 /**
@@ -115,6 +129,13 @@ export function normalizeConfig(catalog, raw) {
     const known = new Set(catalog.functions.filter((f) => f.addon).map((f) => f.id));
     cfg.addons = [...new Set(raw.addons.filter((id) => known.has(id)))];
   }
+  // период подписки: из заданных в каталоге, по умолчанию — самый короткий
+  for (const id of cfg.addons) {
+    const periods = subscriptionPeriods(catalog.functions.find((f) => f.id === id));
+    if (!periods.length) continue;
+    const want = Number(raw.periods?.[id]);
+    cfg.periods[id] = periods.some((x) => x.months === want) ? want : periods[0].months;
+  }
   if (Array.isArray(raw.custom)) {
     cfg.custom = raw.custom
       .filter((s) => typeof s === 'string')
@@ -145,9 +166,20 @@ export function activeFunctions(catalog, config, pkgId) {
   );
 }
 
-/** Включённые доп. опции (при наличии нужных устройств). */
+/** Включённые разовые доп. опции (при наличии нужных устройств). Подписки — отдельно. */
 export function activeAddons(catalog, config) {
-  return catalog.functions.filter((f) => f.addon && (config.addons || []).includes(f.id) && requirementsMet(catalog, config, f));
+  return catalog.functions.filter((f) => f.addon && !f.subscription && (config.addons || []).includes(f.id) && requirementsMet(catalog, config, f));
+}
+
+/** Включённые подписки с выбранным периодом: [{ fn, months, price }]. */
+export function activeSubscriptions(catalog, config) {
+  return catalog.functions
+    .filter((f) => f.addon && f.subscription && (config.addons || []).includes(f.id) && requirementsMet(catalog, config, f))
+    .map((f) => {
+      const periods = subscriptionPeriods(f);
+      const p = periods.find((x) => x.months === config.periods?.[f.id]) || periods[0];
+      return { fn: f, months: p.months, price: p.price };
+    });
 }
 
 /** Самый «младший» пакет, в котором есть функция. */
