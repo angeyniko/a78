@@ -34,14 +34,14 @@ function openTelegram() {
           <AppIcon name="send" :size="22" />Получить PDF в Telegram
         </a>
         <p class="small">
-          Нет Telegram? Ничего страшного — инженер свяжется с вами в течение {{ site.responseTime }}
+          Нет Telegram? Ничего страшного — инженер свяжется с вами
           в рабочее время и пришлёт спецификацию удобным способом.
         </p>
       </template>
       <template v-else>
         <h2>Заявка принята!</h2>
         <p class="sub">
-          Инженер свяжется с вами в течение {{ site.responseTime }} в рабочее время ({{ site.workHours }})
+          Инженер свяжется с вами в рабочее время ({{ site.workHours }})
           и пришлёт подробную спецификацию с ценами по позициям.
         </p>
       </template>

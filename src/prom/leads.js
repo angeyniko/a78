@@ -1,4 +1,3 @@
-import { site } from '../config.js';
 
 // Заявки со страницы промышленной автоматизации: тип 'industrial', задача — в поле task
 // (варианты — INDUSTRIAL_TASKS в server/validate.js).
@@ -15,7 +14,7 @@ export function promLead(task, { title, subtitle, source }) {
   return {
     type: 'industrial',
     title,
-    subtitle: subtitle || `Инженер перезвонит за ${site.responseTime} и уточнит детали по оборудованию`,
+    subtitle: subtitle || 'Инженер свяжется с вами и уточнит детали по оборудованию',
     source,
     extra: task ? { task } : {},
     submitLabel: 'Обсудить задачу',

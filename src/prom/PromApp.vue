@@ -13,7 +13,6 @@ import PromServices from './components/PromServices.vue';
 import PromSigns from './components/PromSigns.vue';
 import PromScope from './components/PromScope.vue';
 import TaskPicker from './components/TaskPicker.vue';
-import { site } from '../config.js';
 import { promLead, promCommentPlaceholder } from './leads.js';
 
 const links = [
@@ -25,7 +24,7 @@ const links = [
 ];
 
 const steps = [
-  { icon: 'chat', title: 'Заявка и разговор с инженером', text: `Перезваниваем за ${site.responseTime}, выясняем, что за оборудование и какая задача. Бесплатно.` },
+  { icon: 'chat', title: 'Заявка и разговор с инженером', text: 'Связываемся с вами, выясняем, что за оборудование и какая задача. Бесплатно.' },
   { icon: 'ruler', title: 'Обследование объекта', text: 'Инженер выезжает на объект, изучает оборудование и существующую автоматику, фиксирует требования.' },
   { icon: 'clipboard', title: 'Проект и смета', text: 'Предлагаем техническое решение, сроки и прозрачную смету. Согласуем график работ под ваше производство.' },
   { icon: 'cabinet', title: 'Сборка и программирование', text: 'Собираем шкафы, пишем программы ПЛК и панели оператора, проверяем всё на стенде до выезда.' },
@@ -69,7 +68,7 @@ const faqLead = promLead('', { title: 'Задать вопрос инженер�
 const barLead = promLead('', { title: 'Обсудить задачу с инженером', source: 'мобильная плашка' });
 const exitLead = promLead('', {
   title: 'Остались вопросы?',
-  subtitle: 'Оставьте номер — инженер перезвонит и бесплатно подскажет, с чего начать модернизацию или ремонт.',
+  subtitle: 'Оставьте контакт — инженер свяжется с вами и бесплатно подскажет, с чего начать модернизацию или ремонт.',
   source: 'окно при уходе',
 });
 </script>
@@ -91,7 +90,7 @@ const exitLead = promLead('', {
     <FaqSection :items="faq" lead="Не нашли ответ? Инженер проконсультирует бесплатно." :ask-lead="faqLead" />
     <FinalCta
       title="Расскажите о&nbsp;задаче — предложим решение и&nbsp;смету"
-      :lead="`Перезвоним за ${site.responseTime}, зададим вопросы по оборудованию и предложим, как решить задачу быстрее и дешевле.`"
+      lead="Свяжемся с вами, зададим вопросы по оборудованию и предложим, как решить задачу быстрее и дешевле."
       :perks="['Консультация ни к чему не обязывает', 'Выезд инженера и обследование объекта', 'Смета с вариантами: частичная или полная модернизация']"
       form-type="industrial"
       :form-extra="formExtra"

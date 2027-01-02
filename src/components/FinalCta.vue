@@ -7,7 +7,7 @@ defineProps({
   title: { type: String, default: 'Получите бесплатную консультацию и&nbsp;смету для&nbsp;вашего дома' },
   lead: {
     type: String,
-    default: `${site.offer}. Перезвоним за ${site.responseTime}, ответим на вопросы и предложим решение под ваш бюджет.`,
+    default: `${site.offer}. Свяжемся с вами, ответим на вопросы и предложим решение под ваш бюджет.`,
   },
   perks: {
     type: Array,
