@@ -57,7 +57,7 @@ function tokenMatches(given, expected) {
  * HTTP-обработчик лендинга: API заявок и раздача собранного сайта из distDir.
  */
 export function createApp({
-  store, catalogStore, distDir, adminToken, notify, crm, salesBot, buildSpecPdf, trustProxy = false, rateLimiter, log = () => {},
+  store, catalogStore, distDir, adminToken, notify, salesBot, buildSpecPdf, trustProxy = false, rateLimiter, log = () => {},
 }) {
   const allow = rateLimiter || createRateLimiter();
   const root = distDir ? path.resolve(distDir) : null;
@@ -105,8 +105,6 @@ export function createApp({
     if (notify) {
       notify(record).catch((err) => log(`уведомление в Telegram не отправлено: ${err.message}`));
     }
-    // CRM сама повторяет отправку и пишет в лог; ответ посетителю не ждёт CRM.
-    if (crm) crm(record).catch(() => {});
     const telegramLink = record.specToken ? salesBot?.link(record.specToken) || null : null;
     return send(res, 201, { ok: true, id: record.id, ...(telegramLink ? { telegramLink } : {}) });
   }
