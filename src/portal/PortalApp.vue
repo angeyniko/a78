@@ -7,7 +7,7 @@ import AppIcon from '../components/AppIcon.vue';
 const directions = [
   {
     href: '/prom/',
-    tone: 'warm',
+    tone: 'cool',
     icon: 'factory',
     eyebrow: 'Для предприятий',
     title: 'Промышленная автоматизация',
@@ -164,11 +164,6 @@ h1 {
   margin-bottom: 26px;
 }
 
-.dir--warm .dir__icon {
-  background: var(--accent-grad);
-  color: var(--on-accent);
-}
-
 .dir .eyebrow {
   color: var(--tone);
   margin-bottom: 10px;
@@ -220,13 +215,6 @@ h1 {
   background: var(--fill);
   border: 1px solid var(--line-2);
   transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
-}
-
-.dir--warm .dir__go {
-  background: var(--accent-grad);
-  color: var(--on-accent);
-  border-color: transparent;
-  box-shadow: var(--glow);
 }
 
 .dir--cool:hover .dir__go {

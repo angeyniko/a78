@@ -23,10 +23,6 @@ const consult = () => openLead({ type: 'consultation', title: 'Бесплатн�
     <div class="hero__bg" aria-hidden="true" />
     <div class="container hero__in">
       <div class="hero__text">
-        <div class="badge">
-          <span class="pulse-dot" />
-          Умный дом под ключ · {{ site.city }}
-        </div>
         <h1>
           Дом, который <span class="grad-text">сам позаботится</span> о&nbsp;себе и&nbsp;о&nbsp;вас
         </h1>
@@ -119,20 +115,6 @@ const consult = () => openLead({ type: 'consultation', title: 'Бесплатн�
   grid-template-columns: 1.15fr 1fr;
   gap: 64px;
   align-items: center;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--fill);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-bottom: 26px;
 }
 
 h1 {

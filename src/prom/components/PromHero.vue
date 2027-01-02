@@ -1,7 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import AppIcon from '../../components/AppIcon.vue';
-import { site } from '../../config.js';
 import { openLead } from '../../store.js';
 import { promLead } from '../leads.js';
 
@@ -32,10 +31,6 @@ const repair = () => openLead(promLead('repair', {
     <div class="hero__bg" aria-hidden="true" />
     <div class="container hero__in">
       <div class="hero__text">
-        <div class="badge">
-          <span class="pulse-dot" />
-          Промышленная автоматизация · {{ site.city }}
-        </div>
         <h1>
           Системы управления <span class="grad-text">промышленным оборудованием</span> под&nbsp;ключ
         </h1>
@@ -134,20 +129,6 @@ const repair = () => openLead(promLead('repair', {
   grid-template-columns: 1.15fr 1fr;
   gap: 64px;
   align-items: center;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--fill);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-bottom: 26px;
 }
 
 h1 {
