@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch, nextTick } from 'vue';
 import AppIcon from '../components/AppIcon.vue';
 import ConfHeader from './components/ConfHeader.vue';
 import StepNav from './components/StepNav.vue';
@@ -15,6 +15,24 @@ import { state, steps, init, goStep } from './store.js';
 onMounted(init);
 
 const step = computed(() => steps.value[state.step]);
+
+// «Подтолкнуть» к кнопке «Далее» после выбора пакета: прокрутить к ней, поставить фокус, включить пульсацию.
+const nextBtn = ref(null);
+const pulse = ref(false);
+watch(() => state.nudge, async () => {
+  await nextTick();
+  const el = nextBtn.value;
+  if (!el) return;
+  pulse.value = false;
+  requestAnimationFrame(() => { pulse.value = true; }); // перезапуск анимации при повторном выборе
+  const r = el.getBoundingClientRect();
+  if (r.top < 90 || r.bottom > window.innerHeight - 90) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+  el.focus({ preventScroll: true });
+});
+watch(() => state.step, () => { pulse.value = false; });
 const isLast = computed(() => state.step === steps.value.length - 1);
 const nextLabel = computed(() => {
   const next = steps.value[state.step + 1];
@@ -62,7 +80,7 @@ const nextLabel = computed(() => {
               <button v-if="state.step > 0" class="btn btn--ghost" @click="goStep(state.step - 1)">
                 <AppIcon name="back" :size="18" :stroke="2.2" />Назад
               </button>
-              <button v-if="!isLast" class="btn btn--primary" @click="goStep(state.step + 1)">
+              <button v-if="!isLast" ref="nextBtn" class="btn btn--primary btn--next" :class="{ pulse }" @click="goStep(state.step + 1)">
                 {{ nextLabel }}<AppIcon name="arrow" :size="18" :stroke="2.2" />
               </button>
             </div>
@@ -128,6 +146,54 @@ h1 {
 
 .panel__nav .btn--primary {
   margin-left: auto;
+}
+
+/* призыв к действию после выбора пакета */
+.btn--next.pulse {
+  animation: next-pulse 1.6s ease-in-out infinite;
+}
+
+.btn--next.pulse svg {
+  animation: next-arrow 1.6s ease-in-out infinite;
+}
+
+@keyframes next-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: var(--glow), 0 0 0 0 rgba(255, 150, 60, 0.6);
+  }
+  40% {
+    transform: scale(1.045);
+  }
+  70% {
+    box-shadow: var(--glow), 0 0 0 14px rgba(255, 150, 60, 0);
+  }
+  80%,
+  100% {
+    transform: scale(1);
+    box-shadow: var(--glow), 0 0 0 14px rgba(255, 150, 60, 0);
+  }
+}
+
+@keyframes next-arrow {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn--next.pulse,
+  .btn--next.pulse svg {
+    animation: none;
+  }
+
+  .btn--next.pulse {
+    box-shadow: var(--glow), 0 0 0 3px rgba(255, 150, 60, 0.45);
+  }
 }
 
 .state {

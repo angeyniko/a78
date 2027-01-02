@@ -20,7 +20,22 @@ export const state = reactive({
   currency: 'BYN',
   dialog: null, // { title, text, items, confirmLabel, preview: { from, to } | null, onConfirm }
   sent: null, // { at, telegramLink } — заявка отправлена; ссылка на бота со спецификацией
+  nudge: 0, // счётчик: «подтолкнуть» к кнопке «Далее» (фокус + анимация), см. ConfiguratorApp
 });
+
+/** Подтолкнуть посетителя к кнопке «Далее». Если открыт диалог подтверждения — после подтверждения. */
+export function nudgeNext() {
+  const d = state.dialog;
+  if (!d) {
+    state.nudge += 1;
+    return;
+  }
+  const confirm = d.onConfirm;
+  d.onConfirm = () => {
+    confirm?.();
+    state.nudge += 1;
+  };
+}
 
 export const steps = computed(() => {
   if (!state.catalog) return [];

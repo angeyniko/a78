@@ -1,10 +1,11 @@
 <script setup>
 import AppIcon from '../../components/AppIcon.vue';
-import { state, currentPackage, choosePackage, goStep } from '../store.js';
+import { state, currentPackage, choosePackage, nudgeNext, goStep } from '../store.js';
 import EquipmentList from '../../components/EquipmentList.vue';
 
 function pick(id) {
   choosePackage(id);
+  nudgeNext();
 }
 </script>
 
