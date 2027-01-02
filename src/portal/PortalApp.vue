@@ -7,7 +7,7 @@ import AppIcon from '../components/AppIcon.vue';
 const directions = [
   {
     href: '/prom/',
-    tone: 'cool',
+    tone: 'blue',
     icon: 'factory',
     eyebrow: 'Для предприятий',
     title: 'Промышленная автоматизация',
@@ -137,6 +137,19 @@ h1 {
   --tone-line: rgba(79, 209, 197, 0.45);
 }
 
+/* Синий — в тон бирюзовому «дома»: та же насыщенность и прозрачность фона */
+.dir--blue {
+  --tone: #6ea8fe;
+  --tone-bg: rgba(110, 168, 254, 0.13);
+  --tone-line: rgba(110, 168, 254, 0.45);
+}
+
+:root[data-theme='light'] .dir--blue {
+  --tone: #2a6fd4;
+  --tone-bg: rgba(96, 160, 250, 0.14);
+  --tone-line: rgba(42, 111, 212, 0.4);
+}
+
 .dir:hover {
   transform: translateY(-4px);
   border-color: var(--tone-line);
@@ -217,7 +230,7 @@ h1 {
   transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
-.dir--cool:hover .dir__go {
+.dir:hover .dir__go {
   border-color: var(--tone-line);
   color: var(--tone);
 }
