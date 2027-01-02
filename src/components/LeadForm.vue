@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { formatPhone } from '../utils/phone.js';
+import { formatPhone, isValidPhone } from '../utils/phone.js';
 import { contactErrors } from '../utils/contact.js';
 import { sendLead } from '../composables/useLead.js';
 import { site } from '../config.js';
@@ -36,7 +36,30 @@ const has = (m) => form.contacts.includes(m);
 // Поля по выбранным способам: телефон — для звонка и Telegram (можно вместо логина), e-mail — для почты.
 const showPhone = computed(() => has('call') || has('telegram'));
 const phoneRequired = computed(() => has('call'));
-const telegramRequired = computed(() => has('telegram') && !has('call') && form.phone.replace(/\D/g, '').length <= 3);
+
+// Telegram и телефон дополняют друг друга: номер из поля Telegram попадает в пустой «Телефон»,
+// а телефон — в пустое поле Telegram (при отправке).
+const looksLikePhone = (v) => /^[\d\s()+-]+$/.test(v) && isValidPhone(v);
+const phoneEmpty = () => form.phone.replace(/\D/g, '').length <= 3;
+
+function syncTelegramPhone() {
+  if (!has('telegram')) return;
+  const tg = form.telegram.trim();
+  if (looksLikePhone(tg)) {
+    form.telegram = formatPhone(tg);
+    if (phoneEmpty()) form.phone = form.telegram;
+  } else if (!tg && !phoneEmpty() && isValidPhone(form.phone)) {
+    form.telegram = form.phone;
+  }
+}
+
+function onTelegramBlur() {
+  const tg = form.telegram.trim();
+  if (looksLikePhone(tg)) {
+    form.telegram = formatPhone(tg);
+    if (phoneEmpty()) form.phone = form.telegram;
+  }
+}
 
 const errors = computed(() => {
   const e = contactErrors({
@@ -69,6 +92,7 @@ function onPhoneBlur() {
 }
 
 async function submit() {
+  syncTelegramPhone();
   submitted.value = true;
   serverError.value = '';
   serverFields.value = {};
@@ -146,7 +170,7 @@ async function submit() {
       </div>
 
       <div v-if="has('telegram')" class="field" :class="{ 'has-error': err('telegram') }">
-        <label :for="`t-${uid}`">Логин в Telegram <span v-if="telegramRequired" class="req">*</span></label>
+        <label :for="`t-${uid}`">Логин в Telegram или номер <span class="req">*</span></label>
         <input
           :id="`t-${uid}`"
           v-model.trim="form.telegram"
@@ -154,12 +178,13 @@ async function submit() {
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="@username"
+          placeholder="@username или +375 (29) 123-45-67"
           maxlength="80"
           :aria-invalid="!!err('telegram')"
+          @blur="onTelegramBlur"
         />
         <span v-if="err('telegram')" class="err">{{ err('telegram') }}</span>
-        <span v-else class="hint">Или укажите телефон — найдём вас в Telegram по номеру</span>
+        <span v-else-if="!form.telegram && isValidPhone(form.phone)" class="hint">Оставьте пустым — подставим телефон, указанный выше</span>
       </div>
 
       <div v-if="has('email')" class="field" :class="{ 'has-error': err('email') }">

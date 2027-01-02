@@ -34,7 +34,7 @@ export function contactErrors({ contacts = [], phone = '', email = '', telegram 
   if (phoneFilled && !phoneOk) errors.phone = 'Введите номер полностью';
   else if (has('call') && !phoneOk) errors.phone = 'Укажите телефон для звонка';
   if (String(telegram).trim() && !normalizeTelegram(telegram)) errors.telegram = 'Логин: латиница, цифры и «_», от 5 символов — или номер телефона';
-  else if (has('telegram') && !normalizeTelegram(telegram) && !phoneOk) errors.telegram = 'Укажите логин Telegram или телефон';
+  else if (has('telegram') && !normalizeTelegram(telegram) && !phoneOk) errors.telegram = 'Укажите логин Telegram или номер';
   if (String(email).trim() && !isValidEmail(email)) errors.email = 'Проверьте адрес e-mail';
   else if (has('email') && !isValidEmail(email)) errors.email = 'Укажите e-mail';
   return errors;

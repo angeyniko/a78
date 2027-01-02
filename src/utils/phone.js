@@ -8,7 +8,13 @@ export function phoneDigits(value) {
 // Остальные — просто +цифры. Разделители добавляются только перед следующей цифрой,
 // чтобы Backspace не «застревал» на скобке или дефисе.
 export function formatPhone(value) {
-  let d = phoneDigits(value);
+  let s = String(value ?? '');
+  // Вставка полного номера в поле с заготовкой «+375 (»: берём номер после последнего «+».
+  const plus = s.lastIndexOf('+');
+  if (plus > 0) s = s.slice(plus);
+  let d = phoneDigits(s);
+  // «+375 (» + «80 29 …» или «375 29 …»: у белорусских кодов нет 37x и 80x, значит это повтор префикса.
+  if (d.startsWith('375') && /^(375|80)/.test(d.slice(3)) && d.length > 12) d = d.slice(3);
   if (!d) return '';
   if (d.startsWith('80') && d.length <= 11) d = '375' + d.slice(2);
   if (!d.startsWith('375')) return '+' + d.slice(0, 15);

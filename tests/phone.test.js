@@ -34,3 +34,11 @@ test('isValidPhone', () => {
   assert.equal(isValidPhone(undefined), false);
   assert.equal(phoneDigits('+375 (29)'), '37529');
 });
+
+test('formatPhone: вставка полного номера в поле с заготовкой «+375 (» не удваивает код', () => {
+  assert.equal(formatPhone('+375 (+375 (33) 765-43-21'), '+375 (33) 765-43-21');
+  assert.equal(formatPhone('+375 (375337654321'), '+375 (33) 765-43-21');
+  assert.equal(formatPhone('+375 (80337654321'), '+375 (33) 765-43-21');
+  assert.equal(formatPhone('+375 (+7 916 123 45 67'), '+79161234567');
+  assert.equal(formatPhone('+375 (291234567'), '+375 (29) 123-45-67');
+});
