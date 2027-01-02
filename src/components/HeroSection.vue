@@ -4,11 +4,12 @@ import AppIcon from './AppIcon.vue';
 import { site } from '../config.js';
 import { openLead } from '../store.js';
 
+// Уведомления — в стиле сообщений бота: «эмодзи **Место**: что случилось».
 const notes = [
-  { icon: 'lock', text: 'Входная дверь закрыта, охрана включена', tone: 'ok' },
-  { icon: 'drop', text: 'Протечка в ванной! Кран перекрыт автоматически', tone: 'danger' },
-  { icon: 'thermo', text: 'Дом прогреется до 22° к вашему приезду', tone: 'warm' },
-  { icon: 'camera', text: 'Движение у калитки — фото отправлено', tone: 'cool' },
+  { emoji: '🔒', place: 'Дверь', text: 'заперта, охрана включена' },
+  { emoji: '🚨', place: 'Ванная', text: 'протечка — кран перекрыт автоматически', alarm: true },
+  { emoji: '🔥', place: 'Дом', text: 'прогреется до 22° к вашему приезду' },
+  { emoji: '📷', place: 'Калитка', text: 'движение — снимок отправлен' },
 ];
 const idx = ref(0);
 let timer;
@@ -78,11 +79,11 @@ const consult = () => openLead({ type: 'consultation', title: 'Бесплатн�
         </div>
 
         <Transition name="note" mode="out-in">
-          <div :key="idx" class="note" :class="'note--' + notes[idx].tone">
-            <span class="note__icon"><AppIcon :name="notes[idx].icon" :size="20" /></span>
+          <div :key="idx" class="note" :class="{ 'note--alarm': notes[idx].alarm }">
+            <span class="note__icon"><AppIcon name="home" :size="20" :stroke="2.4" /></span>
             <div>
-              <small>Telegram · A78 бот · сейчас</small>
-              <p>{{ notes[idx].text }}</p>
+              <small><b>A78 бот</b> · Telegram · сейчас</small>
+              <p>{{ notes[idx].emoji }} <b>{{ notes[idx].place }}</b>: {{ notes[idx].text }}</p>
             </div>
           </div>
         </Transition>
@@ -381,15 +382,29 @@ h1 {
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
+  background: linear-gradient(135deg, #ffad55, #f7842a);
+  color: #2a1608;
 }
 
-.note--ok .note__icon { background: rgba(94, 224, 143, 0.15); color: var(--ok); }
-.note--danger .note__icon { background: rgba(255, 93, 108, 0.15); color: var(--danger); }
-.note--warm .note__icon { background: rgba(255, 181, 71, 0.15); color: var(--accent); }
-.note--cool .note__icon { background: rgba(79, 209, 197, 0.15); color: var(--cool); }
+.note small b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.note p {
+  font-weight: 500;
+}
+
+.note p b {
+  font-weight: 700;
+}
+
+.note--alarm {
+  border-color: rgba(255, 93, 108, 0.5);
+}
 
 .note-enter-active,
 .note-leave-active {

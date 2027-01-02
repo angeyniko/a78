@@ -61,7 +61,9 @@ export function validateCatalog(c) {
   for (const f of c.functions || []) {
     if (!f.id || fnIds.has(f.id)) err(`функция: пустой или повторяющийся id «${f.id}»`);
     fnIds.add(f.id);
-    if (!Array.isArray(f.packages) || !f.packages.length) err(`функция ${f.id}: нет packages`);
+    if (f.addon) {
+      if (f.packages?.length) err(`функция ${f.id}: доп. опция (addon) не входит в пакеты — packages должен быть пустым`);
+    } else if (!Array.isArray(f.packages) || !f.packages.length) err(`функция ${f.id}: нет packages`);
     for (const p of f.packages || []) if (!pkgIds.has(p)) err(`функция ${f.id}: неизвестный пакет ${p}`);
     for (const r of f.requires || []) if (!groupIds.has(r) && !devIds.has(r)) err(`функция ${f.id}: requires «${r}» — нет такой группы или устройства`);
     if (!isNum(f.price)) err(`функция ${f.id}: нет цены`);

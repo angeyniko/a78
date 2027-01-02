@@ -1,11 +1,11 @@
 import {
-  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, getPackage, sortedPackages, isFree,
+  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, activeAddons, getPackage, sortedPackages, isFree,
 } from '../../src/configurator/rules.js';
 import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 
 // Спецификация = стоимость системы + стоимость устройств + стоимость оборудования.
 //  • система — подключение и настройка устройств (setup × кол-во) + функции пакета;
-//    функции считаются, когда выбрано хотя бы одно устройство;
+//    функции считаются, когда выбрано хотя бы одно устройство; доп. опции (addon) — если посетитель их включил;
 //  • устройства — цена самих устройств (price × кол-во);
 //  • оборудование — общее управление по уровню пакета (equipment[уровень]);
 //    считается, когда выбран пакет или хотя бы одно устройство.
@@ -58,6 +58,10 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
   const fns = hasDevices ? activeFunctions(catalog, config, pkgId) : [];
   if (fns.length) {
     sections.push({ id: 'functions', part: 'system', name: 'Функции', lines: fns.map((f) => ({ id: f.id, name: f.name, qty: 1, price: f.price, total: f.price })) });
+  }
+  const addons = hasDevices ? activeAddons(catalog, config) : [];
+  if (addons.length) {
+    sections.push({ id: 'addons', part: 'system', name: 'Дополнительные опции', lines: addons.map((f) => ({ id: f.id, name: f.name, qty: 1, price: f.price, total: f.price })) });
   }
   if (config.custom.length && pkg.unlimited) {
     sections.push({ id: 'custom', part: 'system', name: 'Индивидуальные пожелания', lines: config.custom.map((text) => ({ name: text, onRequest: true, total: 0 })) });
@@ -140,7 +144,7 @@ export function publicQuote(q) {
       items: s.lines.map((l) => ({
         id: l.id, name: l.name, qty: l.qty, onRequest: !!l.onRequest,
         ...(l.free ? { free: true } : {}),
-        ...(s.part === 'equipment' ? { price: l.price } : {}),
+        ...(s.part === 'equipment' || s.id === 'addons' ? { price: l.price } : {}),
         ...(s.part === 'devices' ? { total: l.total } : {}),
       })),
     })),
@@ -161,7 +165,11 @@ export function publicCatalog(catalog) {
     groups: catalog.groups.map((g) => ({ id: g.id, name: g.name, limits: g.limits || {} })),
     steps: catalog.steps,
     devices: catalog.devices.map((d) => ({ id: d.id, group: d.group, step: d.step, icon: d.icon, name: d.name, benefit: d.benefit, ...(d.linked ? { linked: d.linked } : {}) })),
-    functions: catalog.functions.map((f) => ({ id: f.id, name: f.name, description: f.description, packages: f.packages, requires: f.requires || [] })),
+    // доп. опции — с ценой: посетитель решает, платить ли за них
+    functions: catalog.functions.map((f) => ({
+      id: f.id, name: f.name, description: f.description, packages: f.packages || [], requires: f.requires || [],
+      ...(f.addon ? { addon: true, price: f.price } : {}),
+    })),
     quizPresets: catalog.quizPresets || {},
   };
 }

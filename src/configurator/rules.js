@@ -5,6 +5,8 @@
 // { package: 'optima' | null,      // null — пакет не выбран, подбирается автоматически
 //   devices: { lock: 1, ... },      // количество устройств
 //   disabledFunctions: ['tg_control'], // функции пакета, которые посетитель отключил
+//   addons: ['web_remote'],         // включённые доп. опции (функции addon: true — не входят ни в один пакет,
+//                                   // доступны во всех за доп. плату, по умолчанию выключены)
 //   custom: ['Сауна: контроль температуры'], // свои пожелания (только в пакете без ограничений)
 //   linked: { sensor_humidity: 'sensor_temp' } } // парные устройства: второе из пары → первое (второе бесплатно)
 //
@@ -60,7 +62,7 @@ export function groupCounts(catalog, config) {
 }
 
 export function emptyConfig() {
-  return { package: null, devices: {}, disabledFunctions: [], custom: [], linked: {} };
+  return { package: null, devices: {}, disabledFunctions: [], addons: [], custom: [], linked: {} };
 }
 
 /**
@@ -109,6 +111,10 @@ export function normalizeConfig(catalog, raw) {
     const known = new Set(catalog.functions.map((f) => f.id));
     cfg.disabledFunctions = [...new Set(raw.disabledFunctions.filter((id) => known.has(id)))];
   }
+  if (Array.isArray(raw.addons)) {
+    const known = new Set(catalog.functions.filter((f) => f.addon).map((f) => f.id));
+    cfg.addons = [...new Set(raw.addons.filter((id) => known.has(id)))];
+  }
   if (Array.isArray(raw.custom)) {
     cfg.custom = raw.custom
       .filter((s) => typeof s === 'string')
@@ -120,8 +126,9 @@ export function normalizeConfig(catalog, raw) {
   return cfg;
 }
 
+/** Входит ли функция в пакет. Доп. опции (addon) не входят ни в один. */
 export function functionInPackage(fn, pkgId) {
-  return fn.packages.includes(pkgId);
+  return !fn.addon && (fn.packages || []).includes(pkgId);
 }
 
 /** Есть ли устройства, без которых функция бессмысленна (requires — id групп или устройств, достаточно любого). */
@@ -131,17 +138,22 @@ export function requirementsMet(catalog, config, fn) {
   return fn.requires.some((r) => (counts[r] || 0) > 0 || (config.devices[r] || 0) > 0);
 }
 
-/** Функции, которые реально войдут в систему: есть в пакете, хватает устройств, не отключены. */
+/** Функции, которые реально войдут в систему: есть в пакете, хватает устройств, не отключены. Без доп. опций. */
 export function activeFunctions(catalog, config, pkgId) {
   return catalog.functions.filter(
     (f) => functionInPackage(f, pkgId) && requirementsMet(catalog, config, f) && !config.disabledFunctions.includes(f.id),
   );
 }
 
+/** Включённые доп. опции (при наличии нужных устройств). */
+export function activeAddons(catalog, config) {
+  return catalog.functions.filter((f) => f.addon && (config.addons || []).includes(f.id) && requirementsMet(catalog, config, f));
+}
+
 /** Самый «младший» пакет, в котором есть функция. */
 export function minPackageForFunction(catalog, fnId) {
   const fn = catalog.functions.find((f) => f.id === fnId);
-  if (!fn) return null;
+  if (!fn || fn.addon) return null;
   return sortedPackages(catalog).find((p) => functionInPackage(fn, p.id))?.id || null;
 }
 
@@ -160,7 +172,7 @@ export function violations(catalog, config, pkgId, wantFunctions = []) {
   if (config.custom.length && !pkg?.unlimited) out.push({ kind: 'custom', count: config.custom.length });
   for (const id of wantFunctions) {
     const fn = catalog.functions.find((f) => f.id === id);
-    if (fn && !functionInPackage(fn, pkgId)) out.push({ kind: 'function', functionId: id, name: fn.name });
+    if (fn && !fn.addon && !functionInPackage(fn, pkgId)) out.push({ kind: 'function', functionId: id, name: fn.name });
   }
   return out;
 }

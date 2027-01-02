@@ -59,6 +59,7 @@ export async function catalogToXlsx(catalog) {
     '• Да/нет: «да» или пусто. Списки (пакеты, «требует») — через запятую. Преимущества пакета — каждое с новой строки в ячейке (Alt+Enter).',
     '• «Условная цена» = «да» — цена ещё не проверена; уберите отметку после ввода реальной цены.',
     '• Лимит пустой — устройства группы в пакете недоступны. У пакета «без ограничений» лимитов нет.',
+    '• Функции: «Доп. опция» = «да» — не входит ни в один пакет (колонку «Пакеты» оставьте пустой), доступна во всех за доп. плату, по умолчанию выключена.',
     '• «Парное устройство» — id второго устройства пары (указывается у обоих). Пара выбирается вместе; платит выбранное первым, второе — 0.',
     '• Цены — в базовой валюте (лист «Валюта»). Дробная часть — через запятую или точку.',
     '',
@@ -146,12 +147,13 @@ export async function catalogToXlsx(catalog) {
     { key: 'id', header: 'id', width: 18 },
     { key: 'name', header: 'Название', width: 36 },
     { key: 'packages', header: 'Пакеты (id через запятую)', width: 26 },
+    { key: 'addon', header: 'Доп. опция за доп. плату (да/нет)', width: 14 },
     { key: 'requires', header: 'Требует (id групп/устройств через запятую)', width: 20 },
     { key: 'price', header: 'Цена (в стоимость системы)', width: 14, money: true },
     { key: 'todo', header: 'Условная цена (да/нет)', width: 11 },
     { key: 'description', header: 'Описание', width: 60, wrap: true },
   ], catalog.functions.map((f) => ({
-    id: f.id, name: f.name, packages: list(f.packages), requires: list(f.requires),
+    id: f.id, name: f.name, packages: list(f.packages), addon: yes(f.addon), requires: list(f.requires),
     price: f.price, todo: yes(f.todo), description: f.description || '',
   })));
 
@@ -353,6 +355,7 @@ export async function xlsxToCatalog(buffer, { base = {} } = {}) {
   const functions = [];
   const fn = readSheet(wb, 'Функции', [
     { key: 'id', header: 'id' }, { key: 'name', header: 'Название' }, { key: 'packages', header: 'Пакеты (id через запятую)' },
+    { key: 'addon', header: 'Доп. опция за доп. плату (да/нет)', optional: true },
     { key: 'requires', header: 'Требует (id групп/устройств через запятую)', optional: true },
     { key: 'price', header: 'Цена (в стоимость системы)' }, { key: 'todo', header: 'Условная цена (да/нет)', optional: true },
     { key: 'description', header: 'Описание', optional: true },
@@ -365,6 +368,7 @@ export async function xlsxToCatalog(buffer, { base = {} } = {}) {
     const req = splitList(values.requires);
     if (req.length) f.requires = req;
     if (f.description === undefined) delete f.description;
+    if (bool(values.addon)) f.addon = true;
     if (bool(values.todo)) f.todo = true;
     functions.push(f);
   }

@@ -20,15 +20,17 @@ const avgTemp = computed(() => (rooms.reduce((s, r) => s + r.temp, 0) / rooms.le
 const activeScene = ref('');
 const interactions = ref(0);
 
-const feed = ref([{ id: 0, icon: 'home', text: 'Система на связи. Всё в порядке', tone: 'ok', time: now() }]);
+// Лента чата — как в настоящем боте: короткие сообщения «эмодзи **Место**: что случилось»,
+// новые снизу. out — сообщение посетителя (нажатая кнопка клавиатуры).
+const feed = ref([{ id: 0, emoji: '✅', place: 'Дом', text: 'всё в порядке', time: now() }]);
 let feedId = 1;
 function now() {
   return new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 }
-function push(text, icon = 'bell', tone = 'ok', photo = false) {
-  feed.value.unshift({ id: feedId++, icon, text, tone, photo, time: now() });
-  feed.value = feed.value.slice(0, 4);
+function push(emoji, place, text, extra = {}) {
+  feed.value = [...feed.value, { id: feedId++, emoji, place, text, time: now(), ...extra }].slice(-5);
 }
+const deg = (v) => String(v).replace('.', ',');
 function touch() {
   interactions.value += 1;
   if (interactions.value === 1) trackGoal('demo_interaction');
@@ -47,20 +49,20 @@ function runScene(id) {
   if (id === 'leave') {
     rooms.forEach((r) => { r.ac = false; r.temp = 18; });
     Object.assign(home, { locked: true, guard: true });
-    push('Сценарий «Ухожу»: свет и кондиционеры выключены, дверь заперта, охрана включена, отопление — эконом 18°', 'lock', 'ok');
+    push('🚪', 'Ухожу', 'свет выключен, дверь заперта, охрана включена, отопление 18°');
   } else if (id === 'home') {
     rooms.forEach((r) => { r.temp = 22; });
     rooms[0].ac = true;
     Object.assign(home, { locked: false, guard: false });
-    push('С возвращением! Охрана снята, в гостиной работает кондиционер, во всех комнатах 22°', 'home', 'warm');
+    push('🏠', 'Я дома', 'охрана снята, в гостиной кондиционер, везде 22°');
   } else if (id === 'night') {
     rooms.forEach((r) => { r.ac = false; r.temp = r.id === 'bedroom' || r.id === 'kids' ? 20 : 19; });
     Object.assign(home, { locked: true, guard: true });
-    push('Спокойной ночи: свет выключен, дверь заперта, охрана включена, в спальнях 20°', 'moon', 'cool');
+    push('🌙', 'Ночь', 'дверь заперта, охрана включена, в спальнях 20°');
   } else if (id === 'morning') {
     rooms.forEach((r) => { r.temp = 22; });
     Object.assign(home, { guard: false });
-    push('Доброе утро! Охрана снята, комнаты прогреты до 22°, на кухне включён свет', 'sun', 'warm');
+    push('☀️', 'Утро', 'охрана снята, комнаты прогреты до 22°');
   }
 }
 
@@ -69,16 +71,16 @@ function simulateLeak() {
   touch();
   if (home.leak) return;
   home.leak = true;
-  push('ТРЕВОГА: протечка в ванной!', 'drop', 'danger');
+  push('🚨', 'Ванная', 'протечка — есть', { alarm: true });
   leakTimer = setTimeout(() => {
     home.valveOpen = false;
-    push('Кран воды перекрыт автоматически. Ущерба нет', 'check', 'ok');
+    push('🚰', 'Ванная', 'кран воды перекрыт автоматически');
   }, 1200);
 }
 function resetLeak() {
   touch();
   Object.assign(home, { leak: false, valveOpen: true });
-  push('Протечка устранена, вода снова подана', 'drop', 'cool');
+  push('✅', 'Ванная', 'протечки нет, вода подана');
 }
 onBeforeUnmount(() => clearTimeout(leakTimer));
 
@@ -86,16 +88,44 @@ function toggleAc(r) {
   touch();
   activeScene.value = '';
   r.ac = !r.ac;
-  push(`${r.name}: кондиционер ${r.ac ? `включён, охлаждение до ${r.temp}°` : 'выключен'}`, 'fan', r.ac ? 'cool' : 'ok');
+  push('❄️', r.name, r.ac ? `кондиционер включён, до ${r.temp}°` : 'кондиционер выключен');
 }
 function snapshot() {
   touch();
-  push('Снимок с камеры «Двор»', 'camera', 'cool', true);
+  push('📷', 'Двор', 'снимок с камеры', { photo: true });
 }
 function toggleLock() {
   touch();
   home.locked = !home.locked;
-  push(home.locked ? 'Входная дверь заперта' : 'Входная дверь открыта из приложения', home.locked ? 'lock' : 'unlock', home.locked ? 'ok' : 'warm');
+  push(home.locked ? '🔒' : '🔓', 'Дверь', home.locked ? 'заперта' : 'открыта из приложения');
+}
+
+// Клавиатура бота: кнопка — сообщение посетителя и ответ бота со сводкой.
+const keyboard = [
+  { id: 'all', label: '📋 Всё' },
+  { id: 'rooms', label: '🏠 Комнаты' },
+  { id: 'params', label: '📊 Параметры' },
+];
+function ask(k) {
+  touch();
+  push('', '', k.label, { out: true });
+  if (k.id === 'all') {
+    push('🏠', 'Дом', '', {
+      lines: [
+        `🌡 ${deg(avgTemp.value)} °C в среднем`,
+        `❄️ кондиционеры ${acOn.value} из ${rooms.length}`,
+        home.locked ? '🔒 дверь заперта' : '🔓 дверь открыта',
+        home.guard ? '🛡 охрана включена' : '🛡 охрана снята',
+        home.leak ? '🚨 протечка в ванной' : '💧 протечек нет',
+      ],
+    });
+  } else if (k.id === 'rooms') {
+    push('🏠', 'Комнаты', '', { lines: rooms.map((r) => `${r.name} · ${r.temp}°${r.ac ? ' · ❄️' : ''}`) });
+  } else {
+    push('📊', 'Параметры', '', {
+      lines: [`🌡 ${deg(room.value.temp + 0.5)} °C · уставка ${room.value.temp}`, '💧 45 %', '⚡ 12,4 кВт·ч за сегодня', home.valveOpen ? '🚰 вода подана' : '🚰 кран перекрыт'],
+    });
+  }
 }
 
 const wantThis = () => openLead({
@@ -190,7 +220,7 @@ const wantThis = () => openLead({
               <AppIcon :name="home.locked ? 'lock' : 'unlock'" />
               <span><b>Дверь</b><small>{{ home.locked ? 'Заперта' : 'Открыта' }}</small></span>
             </button>
-            <button class="dev" :class="{ ok: home.guard }" @click="touch(); home.guard = !home.guard; push(home.guard ? 'Охрана включена' : 'Охрана снята', 'shield', home.guard ? 'ok' : 'warm')">
+            <button class="dev" :class="{ ok: home.guard }" @click="touch(); home.guard = !home.guard; push('🛡', 'Охрана', home.guard ? 'включена' : 'снята')">
               <AppIcon name="shield" />
               <span><b>Охрана</b><small>{{ home.guard ? 'Включена' : 'Снята' }}</small></span>
             </button>
@@ -208,25 +238,33 @@ const wantThis = () => openLead({
           </div>
         </div>
 
-        <!-- телефон с уведомлениями -->
+        <!-- телефон: чат с ботом, как в Telegram (тёмная тема) -->
         <div class="phone force-dark">
           <div class="phone__notch" />
-          <div class="phone__head">
-            <div class="phone__avatar"><AppIcon name="home" :size="18" :stroke="2.2" /></div>
-            <div><b>A78 бот</b><small>бот · онлайн</small></div>
-          </div>
-          <TransitionGroup name="msg" tag="div" class="phone__feed">
-            <div v-for="m in feed" :key="m.id" class="msg" :class="'msg--' + m.tone">
-              <AppIcon :name="m.icon" :size="18" />
-              <p>
-                {{ m.text }}
-                <span v-if="m.photo" class="msg__photo" aria-hidden="true"><i>LIVE · Двор</i></span>
-                <small>{{ m.time }}</small>
-              </p>
+          <div class="tg">
+            <div class="tg__head">
+              <AppIcon name="chevron" class="tg__back" :size="20" :stroke="2.4" />
+              <div class="tg__avatar"><AppIcon name="home" :size="18" :stroke="2.4" /></div>
+              <div><b>A78 бот</b><small>бот</small></div>
             </div>
-          </TransitionGroup>
-          <div class="phone__bar">
-            <span>/info</span><span>/alarm</span><span>/photo</span>
+            <div class="tg__chat">
+              <span class="tg__date">Сегодня</span>
+              <TransitionGroup name="msg" tag="div" class="tg__feed">
+                <div v-for="m in feed" :key="m.id" class="msg" :class="{ 'msg--out': m.out, 'msg--alarm': m.alarm }">
+                  <span v-if="m.photo" class="msg__photo" aria-hidden="true"><i>LIVE · Двор</i></span>
+                  <p v-if="m.out">{{ m.text }}</p>
+                  <p v-else>
+                    {{ m.emoji }} <b>{{ m.place }}</b><template v-if="m.text">: {{ m.text }}</template>
+                    <template v-for="(l, i) in m.lines || []" :key="i"><br />{{ l }}</template>
+                  </p>
+                  <small>{{ m.time }}<template v-if="m.out"> ✓✓</template></small>
+                </div>
+              </TransitionGroup>
+            </div>
+            <div class="tg__input">Сообщение <AppIcon name="keyboard" :size="18" /></div>
+            <div class="tg__kb">
+              <button v-for="k in keyboard" :key="k.id" type="button" @click="ask(k)">{{ k.label }}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -532,94 +570,148 @@ const wantThis = () => openLead({
   position: sticky;
   top: 100px;
   border-radius: 40px;
-  padding: 14px;
+  padding: 12px;
   background: #05070b;
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow);
-  min-height: 560px;
   display: flex;
   flex-direction: column;
 }
 
 .phone__notch {
-  width: 110px;
-  height: 26px;
-  margin: 0 auto 10px;
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  z-index: 2;
+  width: 96px;
+  height: 24px;
+  margin-left: -48px;
   border-radius: 20px;
   background: #000;
-  border: 1px solid #111;
 }
 
-.phone__head {
+/* Telegram, тёмная тема */
+.tg {
+  height: 600px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 30px;
+  overflow: hidden;
+  background: #0e1621;
+  color: #e9edf2;
+  font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+.tg__head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: 44px 14px 10px 8px;
+  background: #17212b;
 }
 
-.phone__head b {
+.tg__back {
+  color: #6ab3f3;
+  flex: none;
+}
+
+.tg__head b {
   display: block;
   font-size: 15px;
+  font-weight: 600;
 }
 
-.phone__head small {
-  color: var(--cool);
+.tg__head small {
+  display: block;
+  color: #7f91a4;
+  font-size: 13px;
+}
+
+.tg__avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffad55, #f7842a);
+  color: #2a1608;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.tg__chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 8px;
+  overflow: hidden;
+}
+
+.tg__date {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #dfe6ee;
   font-size: 12px;
 }
 
-.phone__avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--accent-grad);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-}
-
-.phone__feed {
-  flex: 1;
+.tg__feed {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 6px;
-  position: relative;
+  gap: 6px;
 }
 
 .msg {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px;
-  border-radius: 16px 16px 16px 4px;
-  background: #1a2130;
+  align-self: flex-start;
+  max-width: 88%;
+  padding: 7px 10px 5px;
+  border-radius: 14px 14px 14px 4px;
+  background: #182533;
   font-size: 14px;
-  line-height: 1.4;
-}
-
-.msg svg {
-  flex: none;
-  margin-top: 1px;
+  line-height: 1.35;
 }
 
 .msg p {
   margin: 0;
 }
 
+.msg b {
+  font-weight: 700;
+}
+
 .msg small {
   display: block;
   text-align: right;
   font-size: 11px;
-  color: var(--dim);
-  margin-top: 4px;
+  color: #6d7f8f;
+  margin-top: 1px;
+}
+
+.msg--out {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: #2b5278;
+}
+
+.msg--out small {
+  color: #7da8d3;
+}
+
+.msg--alarm {
+  box-shadow: inset 0 0 0 1px rgba(255, 93, 108, 0.45);
 }
 
 .msg__photo {
   position: relative;
   display: block;
-  height: 110px;
-  margin: 8px 0 2px;
+  width: 200px;
+  max-width: 100%;
+  height: 112px;
+  margin: 0 0 6px;
   border-radius: 10px;
   overflow: hidden;
   background:
@@ -652,54 +744,57 @@ const wantThis = () => openLead({
   color: #fff;
 }
 
-.msg--ok svg { color: var(--ok); }
-.msg--warm svg { color: var(--accent); }
-.msg--cool svg { color: var(--cool); }
-
-.msg--danger {
-  background: rgba(255, 93, 108, 0.16);
-  border: 1px solid rgba(255, 93, 108, 0.4);
-}
-
-.msg--danger svg { color: var(--danger); }
-
 .msg-enter-active {
-  transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .msg-leave-active {
-  transition: opacity 0.2s;
-  position: absolute;
+  display: none;
 }
 
 .msg-move {
-  transition: transform 0.4s;
+  transition: transform 0.35s;
 }
 
 .msg-enter-from {
   opacity: 0;
-  transform: translateY(-16px) scale(0.96);
+  transform: translateY(12px) scale(0.97);
 }
 
-.msg-leave-to {
-  opacity: 0;
-}
-
-.phone__bar {
+.tg__input {
   display: flex;
-  gap: 6px;
-  padding: 10px 4px 4px;
-  border-top: 1px solid var(--line);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8px 8px;
+  padding: 9px 14px;
+  border-radius: 20px;
+  background: #17212b;
+  color: #6d7f8f;
+  font-size: 14px;
 }
 
-.phone__bar span {
-  flex: 1;
-  text-align: center;
-  padding: 8px 0;
-  border-radius: 10px;
-  background: var(--fill-2);
+.tg__kb {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 8px 6px 14px;
+  background: #17212b;
+}
+
+.tg__kb button {
+  padding: 10px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: #232e3c;
+  color: #e9edf2;
+  font: inherit;
   font-size: 13px;
-  color: var(--cool);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.tg__kb button:hover {
+  background: #2b3949;
 }
 
 .demo__cta {
@@ -726,14 +821,13 @@ const wantThis = () => openLead({
 
   .phone {
     position: static;
-    min-height: 0;
     max-width: 400px;
     width: 100%;
     margin: 0 auto;
   }
 
-  .phone__feed {
-    min-height: 320px;
+  .tg {
+    height: 540px;
   }
 }
 

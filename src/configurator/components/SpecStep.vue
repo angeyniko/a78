@@ -11,7 +11,7 @@ const stepIndex = (id) => steps.value.findIndex((s) => s.id === id);
 function editStep(s) {
   if (s.id === 'equipment') return 0;
   if (s.id === 'setup') return 1;
-  if (s.id === 'functions' || s.id === 'custom') return stepIndex('functions');
+  if (s.id === 'functions' || s.id === 'addons' || s.id === 'custom') return stepIndex('functions');
   return stepIndex(s.id);
 }
 const sectionsOf = (partId) => q.value.sections.filter((s) => s.part === partId);

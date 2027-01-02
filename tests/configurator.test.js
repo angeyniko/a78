@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   normalizeConfig, limitOf, violations, minimalPackage, effectivePackage, clampToPackage, setDeviceQty,
-  activeFunctions, configFromQuiz, minPackageForFunction, groupCounts,
+  activeFunctions, configFromQuiz, minPackageForFunction, groupCounts, functionInPackage,
 } from '../src/configurator/rules.js';
 import { validateCatalog, createCatalogStore } from '../server/configurator/catalog.js';
 import { computeQuote, publicQuote, publicCatalog, equipmentTotal } from '../server/configurator/quote.js';
@@ -173,8 +173,9 @@ test('расчёт: индивидуальные пожелания — «по �
 
 test('публичные данные не содержат цен позиций', () => {
   const pub = publicCatalog(catalog);
-  const { packages, ...rest } = pub;
-  assert.ok(!JSON.stringify(rest).includes('"price"') && !JSON.stringify(pub).includes('"setup"'), 'цены устройств и функций скрыты');
+  const { packages, functions, ...rest } = pub;
+  assert.ok(!JSON.stringify(rest).includes('"price"') && !JSON.stringify(pub).includes('"setup"'), 'цены устройств скрыты');
+  assert.ok(functions.every((f) => (f.price != null) === !!f.addon), 'у функций цена видна только у доп. опций');
   assert.equal(packages[0].equipmentTotal, equipmentTotal(catalog, 1), 'оборудование пакета — открыто, с ценами');
   assert.ok(packages[0].equipment.every((i) => i.name && i.price > 0));
   assert.equal(packages[0].fromPrice, undefined);
@@ -228,6 +229,31 @@ test('публичный расчёт: у устройств — сумма ст
   const item = pq.sections.find((s) => s.part === 'devices').items[0];
   assert.equal(item.total, 2 * dev.price);
   assert.ok(pq.sections.filter((s) => s.part === 'system').every((s) => s.items.every((i) => i.total === undefined && i.price === undefined)));
+});
+
+test('доп. опция: ни в одном пакете, по умолчанию выключена, включается в любом пакете за доп. плату', () => {
+  const fn = catalog.functions.find((f) => f.id === 'web_remote');
+  assert.equal(fn.addon, true);
+  assert.equal(catalog.functions.find((f) => f.id === 'web_control').name, 'Веб-приложение (локальное управление)');
+  for (const p of catalog.packages) assert.ok(!functionInPackage(fn, p.id));
+  assert.equal(minPackageForFunction(catalog, 'web_remote'), null);
+
+  const base = { package: 'base', devices: { sensor_door: 1 } };
+  const off = computeQuote(catalog, base);
+  assert.ok(!off.sections.some((s) => s.id === 'addons'), 'по умолчанию выключена');
+  const on = computeQuote(catalog, { ...base, addons: ['web_remote', 'notify', 'ghost'] });
+  assert.deepEqual(on.config.addons, ['web_remote'], 'включить можно только доп. опции');
+  assert.equal(on.package, 'base', 'пакет не меняется');
+  assert.equal(on.parts[0].total, off.parts[0].total + fn.price, 'цена — в стоимости системы');
+  assert.equal(on.sections.find((s) => s.id === 'addons').lines[0].name, fn.name);
+  assert.equal(computeQuote(catalog, { addons: ['web_remote'] }).total, 0, 'без устройств — не считается');
+  assert.equal(computeQuote(catalog, { ...base, addons: ['web_remote'] }).cheaper, null);
+
+  const pub = publicCatalog(catalog).functions.find((f) => f.id === 'web_remote');
+  assert.equal(pub.price, fn.price, 'цена доп. опции видна посетителю');
+  const bad = structuredClone(catalog);
+  bad.functions.find((f) => f.id === 'web_remote').packages = ['base'];
+  assert.match(validateCatalog(bad).join('\n'), /доп\. опция/);
 });
 
 test('квиз → конфигурация по пресетам', () => {

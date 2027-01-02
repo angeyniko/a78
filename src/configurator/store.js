@@ -261,6 +261,12 @@ export function toggleFunction(fnId) {
   );
 }
 
+/** Доп. опция (addon): включить / выключить. Доступна в любом пакете. */
+export function toggleAddon(fnId) {
+  const on = state.config.addons.includes(fnId);
+  state.config = { ...state.config, addons: on ? state.config.addons.filter((id) => id !== fnId) : [...state.config.addons, fnId] };
+}
+
 export function addCustom(text) {
   const t = text.trim();
   if (!t) return;

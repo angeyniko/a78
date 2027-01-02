@@ -1,12 +1,15 @@
 <script setup>
 import { ref, computed } from 'vue';
 import AppIcon from '../../components/AppIcon.vue';
-import { state, currentPackage, toggleFunction, addCustom, removeCustom, goStep, steps } from '../store.js';
+import { state, currentPackage, toggleFunction, toggleAddon, addCustom, removeCustom, goStep, steps } from '../store.js';
+import { formatMoney } from '../money.js';
 import { functionInPackage, requirementsMet, getGroup, getDevice, minPackageForFunction, getPackage, MAX_CUSTOM, MAX_CUSTOM_LEN } from '../rules.js';
 
 const cat = computed(() => state.catalog);
 const inPkg = computed(() => cat.value.functions.filter((f) => functionInPackage(f, currentPackage.value.id)));
-const higher = computed(() => cat.value.functions.filter((f) => !functionInPackage(f, currentPackage.value.id)));
+const higher = computed(() => cat.value.functions.filter((f) => !f.addon && !functionInPackage(f, currentPackage.value.id)));
+const addons = computed(() => cat.value.functions.filter((f) => f.addon));
+const addonOn = (f) => state.config.addons.includes(f.id);
 
 const isOn = (f) => !state.config.disabledFunctions.includes(f.id) && requirementsMet(cat.value, state.config, f);
 const needs = (f) => (requirementsMet(cat.value, state.config, f) ? '' : f.requires.map((r) => getGroup(cat.value, r)?.name || getDevice(cat.value, r)?.name).join(' или '));
@@ -55,6 +58,27 @@ function add() {
         />
       </li>
     </ul>
+
+    <template v-if="addons.length">
+      <h3>Дополнительно, за отдельную плату</h3>
+      <ul class="list">
+        <li v-for="f in addons" :key="f.id" class="fn fn--addon" :class="{ on: addonOn(f) }">
+          <div class="fn__text">
+            <b>{{ f.name }}</b>
+            <p>{{ f.description }}</p>
+            <span class="price">+{{ formatMoney(f.price, cat.currency.base) }} · доступно в любом пакете</span>
+          </div>
+          <button
+            class="switch"
+            :class="{ on: addonOn(f) }"
+            role="switch"
+            :aria-checked="addonOn(f)"
+            :aria-label="f.name"
+            @click="toggleAddon(f.id)"
+          />
+        </li>
+      </ul>
+    </template>
 
     <template v-if="higher.length">
       <h3>Доступны в других пакетах</h3>
@@ -290,5 +314,12 @@ h3 {
   .custom {
     flex-direction: column;
   }
+}
+.price {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
 }
 </style>
