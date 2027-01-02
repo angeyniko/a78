@@ -41,6 +41,9 @@ function leadsApi() {
       });
       server.middlewares.use((req, res, next) => {
         if (req.url.startsWith('/api/')) return app(req, res);
+        // Страница каталога лежит в public/admin/ — в разработке отдаём её по /admin/ (как на рабочем сервере).
+        const admin = req.url.match(/^\/admin\/?(\?.*)?$/);
+        if (admin) req.url = `/admin/index.html${admin[1] || ''}`;
         const section = req.url.match(/^\/(configurator|home|prom)(\?.*)?$/);
         if (section) {
           res.writeHead(301, { Location: `/${section[1]}/${section[2] || ''}` });

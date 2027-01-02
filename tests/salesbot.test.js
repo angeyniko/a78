@@ -21,10 +21,14 @@ test('specRows: пересчёт в валюту по курсу из расчё
   assert.equal(byn.total, quote.total);
   const usd = specRows(quote, 'USD');
   assert.equal(usd.currency, 'USD');
-  const cam = usd.sections.find((s) => s.id === 'video').rows[0];
+  assert.deepEqual(usd.parts.map((p) => p.id), ['system', 'devices', 'equipment']);
   const dev = catalog.devices.find((d) => d.id === 'camera');
-  assert.equal(cam.price, Math.round(dev.price * quote.rates.USD * 100) / 100);
-  assert.equal(cam.total, Math.round(2 * (cam.price + cam.setup) * 100) / 100);
+  const cam = usd.parts[1].sections.find((s) => s.id === 'video').rows[0];
+  assert.equal(cam.price, Math.round(dev.price * quote.rates.USD * 100) / 100, 'в устройствах — цена устройства');
+  assert.equal(cam.total, Math.round(2 * cam.price * 100) / 100);
+  const camSetup = usd.parts[0].sections.find((s) => s.id === 'setup').rows.find((r) => r.name === dev.name);
+  assert.equal(camSetup.price, Math.round(dev.setup * quote.rates.USD * 100) / 100, 'в системе — настройка');
+  assert.ok(usd.parts[2].total > 0, 'оборудование пакета');
   assert.ok(Math.abs(usd.total - quote.total * quote.rates.USD) < 1, 'округление строк почти не меняет итог');
   assert.equal(specRows(quote, 'XXX').currency, 'BYN', 'неизвестная валюта → базовая');
   assert.equal(money(1234.5, 'BYN'), '1 234,50 BYN');
@@ -37,7 +41,7 @@ test('buildSpecPdf: корректный PDF, в том числе многос�
   assert.ok(pdf.length > 5000);
   const big = computeQuote(catalog, { package: 'individual', devices: Object.fromEntries(catalog.devices.map((d) => [d.id, 3])), custom: ['Полив', 'Сауна'] });
   const pdf2 = await buildSpecPdf({ ...lead, configurator: { quote: big } }, { site });
-  assert.match(pdf2.toString('latin1'), /\/Count 2/);
+  assert.match(pdf2.toString('latin1'), /\/Count [2-9]\b/);
   await assert.rejects(() => buildSpecPdf({ id: 'x' }, { site }), /нет расчёта/);
 });
 

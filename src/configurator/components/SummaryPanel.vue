@@ -64,11 +64,15 @@ function reset() {
       </div>
 
       <ul v-if="q" class="sections" :class="{ busy: state.quoting }">
-        <li v-for="s in q.sections" :key="s.id">
-          <span>{{ s.name }}</span>
-          <b>{{ s.id === 'custom' ? 'по запросу' : formatMoney(s.total, base) }}</b>
+        <li v-for="p in q.parts" :key="p.id">
+          <span>{{ p.name }}<small>{{ p.hint }}</small></span>
+          <b :class="{ zero: !p.total }">{{ p.total ? formatMoney(p.total, base) : '—' }}</b>
         </li>
       </ul>
+      <p v-if="q?.empty" class="empty">
+        <AppIcon name="info" :size="16" />
+        Выберите пакет или добавьте устройства — стоимость появится здесь и будет расти по мере выбора.
+      </p>
 
       <div class="total">
         <div class="total__row">
@@ -192,6 +196,32 @@ select {
   justify-content: space-between;
   gap: 10px;
   color: var(--muted);
+}
+
+.sections small {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.35;
+}
+
+.sections b.zero {
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.empty {
+  display: flex;
+  gap: 8px;
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.empty svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
 }
 
 .sections b {

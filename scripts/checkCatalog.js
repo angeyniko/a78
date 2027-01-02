@@ -1,9 +1,9 @@
-// Проверка каталога конфигуратора: структура, условные цены, цены «от» и пример расчёта по пакетам.
+// Проверка каталога конфигуратора: структура, условные цены, оборудование пакетов и пример расчёта.
 // node scripts/checkCatalog.js [путь к файлу]
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { validateCatalog, countTodo } from '../server/configurator/catalog.js';
-import { computeQuote, packageFromPrice, levelPrice } from '../server/configurator/quote.js';
+import { computeQuote, equipmentTotal } from '../server/configurator/quote.js';
 import { sortedPackages, limitOf } from '../src/configurator/rules.js';
 
 const file = path.resolve(process.argv[2] || 'data/configurator.json');
@@ -19,15 +19,15 @@ const todo = countTodo(catalog);
 if (todo) {
   console.log(`\n⚠ Условных цен (todo: true): ${todo}`);
   if (catalog.currency.todo) console.log('  - курсы валют');
-  for (const [lvl, items] of Object.entries(catalog.levels)) for (const i of items) if (i.todo) console.log(`  - уровень ${lvl}: ${i.name}`);
+  for (const [lvl, items] of Object.entries(catalog.equipment)) for (const i of items) if (i.todo) console.log(`  - оборудование уровня ${lvl}: ${i.name}`);
   for (const d of catalog.devices) if (d.todo) console.log(`  - устройство: ${d.name}`);
   for (const f of catalog.functions) if (f.todo) console.log(`  - функция: ${f.name}`);
 }
 
 const fmt = (v) => new Intl.NumberFormat('ru-RU').format(v);
-console.log(`\nПакеты (${catalog.currency.base}):`);
+console.log(`\nРекомендуемое оборудование пакетов (${catalog.currency.base}):`);
 for (const p of sortedPackages(catalog)) {
-  console.log(`  ${p.name.padEnd(16)} уровень ${p.level}: ${fmt(levelPrice(catalog, p.level)).padStart(8)}   цена «от»: ${fmt(packageFromPrice(catalog, p.id))}`);
+  console.log(`  ${p.name.padEnd(16)} уровень ${p.level}: ${fmt(equipmentTotal(catalog, p.level)).padStart(8)}`);
 }
 
 console.log('\nПример: каждое устройство по максимуму пакета:');
@@ -39,5 +39,5 @@ for (const p of sortedPackages(catalog).filter((x) => !x.unlimited)) {
     if (lim && first) devices[first.id] = lim;
   }
   const q = computeQuote(catalog, { package: p.id, devices });
-  console.log(`  ${p.name.padEnd(16)} ${fmt(q.total).padStart(10)} ${q.currency}   (${q.sections.map((s) => `${s.name}: ${fmt(s.total)}`).join('; ')})`);
+  console.log(`  ${p.name.padEnd(16)} ${fmt(q.total).padStart(10)} ${q.currency}   (${q.parts.map((x) => `${x.name.replace('Стоимость ', '')}: ${fmt(x.total)}`).join('; ')})`);
 }

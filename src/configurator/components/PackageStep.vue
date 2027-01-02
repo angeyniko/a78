@@ -1,7 +1,7 @@
 <script setup>
 import AppIcon from '../../components/AppIcon.vue';
 import { state, currentPackage, choosePackage, goStep } from '../store.js';
-import { formatMoney } from '../money.js';
+import EquipmentList from '../../components/EquipmentList.vue';
 
 function pick(id) {
   choosePackage(id);
@@ -17,25 +17,25 @@ function pick(id) {
     </p>
 
     <div class="grid">
-      <button
+      <div
         v-for="p in state.catalog.packages"
         :key="p.id"
         class="pkg"
         :class="{ active: state.config.package === p.id, popular: p.popular }"
-        :aria-pressed="state.config.package === p.id"
-        @click="pick(p.id)"
       >
-        <span v-if="p.popular" class="badge">Популярный</span>
-        <span class="pkg__head">
-          <b>{{ p.name }}</b>
-          <span class="radio" />
-        </span>
-        <span class="pkg__tag">{{ p.tagline }}</span>
-        <span class="pkg__price">от {{ formatMoney(p.fromPrice, state.catalog.currency.base) }}</span>
-        <ul>
-          <li v-for="h in p.highlights.slice(0, 4)" :key="h"><AppIcon name="check" :size="15" :stroke="2.6" />{{ h }}</li>
-        </ul>
-      </button>
+        <button class="pkg__main" :aria-pressed="state.config.package === p.id" @click="pick(p.id)">
+          <span v-if="p.popular" class="badge">Популярный</span>
+          <span class="pkg__head">
+            <b>{{ p.name }}</b>
+            <span class="radio" />
+          </span>
+          <span class="pkg__tag">{{ p.tagline }}</span>
+          <ul>
+            <li v-for="h in p.highlights.slice(0, 4)" :key="h"><AppIcon name="check" :size="15" :stroke="2.6" />{{ h }}</li>
+          </ul>
+        </button>
+        <EquipmentList :items="p.equipment" :total="p.equipmentTotal" :currency="state.catalog.currency.base" />
+      </div>
     </div>
 
     <button class="auto" :class="{ active: !state.config.package }" :aria-pressed="!state.config.package" @click="pick(null)">
@@ -68,7 +68,7 @@ h2 {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -76,13 +76,28 @@ h2 {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
   padding: 20px;
   border-radius: 18px;
   border: 1.5px solid var(--line-2);
   background: var(--fill);
   text-align: left;
   transition: border-color 0.15s, background 0.15s;
+}
+
+.pkg__main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.pkg__main:focus-visible {
+  outline-offset: 8px;
+  border-radius: 8px;
 }
 
 .pkg:hover {
@@ -119,13 +134,6 @@ h2 {
 .pkg__tag {
   color: var(--muted);
   font-size: 15px;
-}
-
-.pkg__price {
-  font-weight: 800;
-  font-size: 18px;
-  color: var(--accent);
-  margin: 4px 0 6px;
 }
 
 ul {

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Каталог конфигуратора — A78</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#0b0f17;--surface:#151b27;--line:rgba(255,255,255,.08);--text:#eef1f6;--muted:#9aa4b5;--accent:#ffb547;--ok:#5ee08f;--danger:#ff5d6c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Manrope,system-ui,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:48px 16px 80px}
+  h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+  h2{font-size:18px;margin:0 0 6px}
+  p{color:var(--muted);margin:0 0 14px}
+  a{color:var(--accent)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:18px}
+  label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+  input[type=password]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font:inherit}
+  input[type=password]:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button,.file{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+  button:hover,.file:hover{border-color:rgba(255,181,71,.65);box-shadow:0 0 0 1px rgba(255,181,71,.65)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#1a1205}
+  button:disabled{opacity:.5;cursor:default;box-shadow:none}
+  .file input{display:none}
+  .name{font-size:14px;color:var(--muted)}
+  .msg{margin-top:14px;padding:12px 16px;border-radius:12px;font-size:15px;display:none}
+  .msg.ok{display:block;border:1px solid rgba(94,224,143,.4);color:var(--ok)}
+  .msg.err{display:block;border:1px solid rgba(255,93,108,.45);color:var(--danger)}
+  .msg ul{margin:8px 0 0;padding-left:20px;color:var(--text)}
+  ol{color:var(--muted);padding-left:20px;margin:0}
+  code{background:rgba(255,255,255,.06);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/home/">← На сайт</a></p>
+  <h1>Каталог конфигуратора</h1>
+  <p>Цены, пакеты, оборудование и устройства конфигуратора умного дома. Выгрузите каталог в Excel, исправьте и загрузите обратно — сайт сразу начнёт считать по новым данным.</p>
+
+  <section class="card">
+    <label for="token">Токен администратора (LANDING_ADMIN_TOKEN)</label>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Токен из .env">
+  </section>
+
+  <section class="card">
+    <h2>1. Выгрузить</h2>
+    <p>Текущий каталог в формате Excel. Правила заполнения — на листе «Инструкция».</p>
+    <button id="download" class="primary">Скачать Excel</button>
+    <div id="dlMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. Загрузить</h2>
+    <p>Файл проверяется целиком: если есть ошибки, каталог не меняется. Прежняя версия сохраняется в <code>data/backups/</code>.</p>
+    <div class="row">
+      <label class="file">Выбрать файл .xlsx<input id="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <button id="upload" class="primary" disabled>Загрузить</button>
+      <span id="fileName" class="name"></span>
+    </div>
+    <div id="upMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Из терминала</h2>
+    <ol>
+      <li><code>npm run catalog:export</code> — выгрузить в <code>data/configurator.xlsx</code></li>
+      <li><code>npm run catalog:import -- data/configurator.xlsx</code> — загрузить из Excel</li>
+    </ol>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const tokenInput = $('token');
+  tokenInput.value = sessionStorage.getItem('a78-admin-token') || '';
+  tokenInput.addEventListener('input', () => sessionStorage.setItem('a78-admin-token', tokenInput.value.trim()));
+  const auth = () => ({ Authorization: 'Bearer ' + tokenInput.value.trim() });
+
+  function show(el, ok, text, list) {
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+    el.textContent = text;
+    if (list && list.length) {
+      const ul = document.createElement('ul');
+      for (const item of list) {
+        const li = document.createElement('li');
+        li.textContent = item;
+        ul.appendChild(li);
+      }
+      el.appendChild(ul);
+    }
+  }
+
+  async function errorText(res) {
+    try { const j = await res.json(); return j; } catch { return { error: 'Ошибка ' + res.status }; }
+  }
+
+  $('download').addEventListener('click', async () => {
+    const btn = $('download');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/catalog.xlsx', { headers: auth() });
+      if (!res.ok) {
+        const j = await errorText(res);
+        return show($('dlMsg'), false, res.status === 401 ? 'Неверный токен' : j.error);
+      }
+      const blob = await res.blob();
+      const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'configurator.xlsx';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      show($('dlMsg'), true, 'Скачан ' + name);
+    } catch {
+      show($('dlMsg'), false, 'Нет связи с сервером');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('file').addEventListener('change', () => {
+    const f = $('file').files[0];
+    $('fileName').textContent = f ? f.name : '';
+    $('upload').disabled = !f;
+    $('upMsg').className = 'msg';
+  });
+
+  $('upload').addEventListener('click', async () => {
+    const f = $('file').files[0];
+    if (!f) return;
+    const btn = $('upload');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/catalog.xlsx', {
+        method: 'POST',
+        headers: { ...auth(), 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        body: f,
+      });
+      const j = await errorText(res);
+      if (!res.ok) return show($('upMsg'), false, res.status === 401 ? 'Неверный токен' : j.error, j.errors);
+      const c = j.counts || {};
+      show($('upMsg'), true, `Каталог обновлён: пакетов ${c.packages}, устройств ${c.devices}, функций ${c.functions}.` +
+        (j.backup ? ` Прежняя версия: data/backups/${j.backup}` : ''));
+    } catch {
+      show($('upMsg'), false, 'Нет связи с сервером');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

@@ -10,7 +10,9 @@ import {
   activeFunctions, configFromQuiz, minPackageForFunction,
 } from '../src/configurator/rules.js';
 import { validateCatalog, createCatalogStore } from '../server/configurator/catalog.js';
-import { computeQuote, publicQuote, publicCatalog, packageFromPrice } from '../server/configurator/quote.js';
+import { computeQuote, publicQuote, publicCatalog, equipmentTotal } from '../server/configurator/quote.js';
+import { catalogToXlsx, xlsxToCatalog } from '../server/configurator/excel.js';
+import ExcelJS from 'exceljs';
 import { createApp } from '../server/app.js';
 import { createLeadStore } from '../server/leadStore.js';
 import { leadToTelegram } from '../server/format.js';
@@ -29,7 +31,7 @@ test('validateCatalog находит ошибки', () => {
   bad.functions[0].requires = ['ghost'];
   const errs = validateCatalog(bad).join('\n');
   assert.match(errs, /неизвестная группа nope/);
-  assert.match(errs, /нет цены настройки/);
+  assert.match(errs, /нет цены подключения и настройки/);
   assert.match(errs, /ghost/);
 });
 
@@ -116,18 +118,37 @@ test('функции: включены по пакету, требуют уст�
   assert.equal(minPackageForFunction(catalog, 'energy_analytics'), 'maxi');
 });
 
-test('расчёт: устройство = оборудование × n + настройка × n; уровень, функции', () => {
+test('расчёт: ничего не выбрано — 0, только пакет — только оборудование', () => {
+  const empty = computeQuote(catalog, {});
+  assert.equal(empty.empty, true);
+  assert.equal(empty.total, 0);
+  assert.deepEqual(empty.parts.map((p) => p.total), [0, 0, 0]);
+  const onlyPkg = computeQuote(catalog, { package: 'optima' });
+  const eq = catalog.equipment['2'].reduce((s, i) => s + i.price, 0);
+  assert.deepEqual(onlyPkg.parts.map((p) => p.total), [0, 0, eq]);
+  assert.equal(onlyPkg.total, eq);
+  assert.equal(equipmentTotal(catalog, 2), eq);
+});
+
+test('расчёт: система = настройка × n + функции; устройства = цена × n; оборудование по уровню', () => {
   const q = computeQuote(catalog, { package: 'base', devices: { sensor_leak: 3 } });
   const dev = catalog.devices.find((d) => d.id === 'sensor_leak');
-  const line = q.sections.find((s) => s.id === 'security').lines[0];
-  assert.equal(line.equipment, 3 * dev.price);
-  assert.equal(line.setup, 3 * dev.setup);
-  const level = catalog.levels['1'].reduce((s, i) => s + i.price, 0);
-  assert.equal(q.sections[0].total, level);
+  const part = (id) => q.parts.find((p) => p.id === id).total;
   const fnSum = catalog.functions.filter((f) => f.packages.includes('base') && !f.requires).reduce((s, f) => s + f.price, 0);
-  assert.equal(q.total, level + 3 * (dev.price + dev.setup) + fnSum);
+  assert.equal(part('system'), 3 * dev.setup + fnSum);
+  assert.equal(part('devices'), 3 * dev.price);
+  assert.equal(part('equipment'), catalog.equipment['1'].reduce((s, i) => s + i.price, 0));
+  assert.equal(q.total, part('system') + part('devices') + part('equipment'));
+  assert.ok(q.sections.every((s) => ['system', 'devices', 'equipment'].includes(s.part)));
+  assert.equal(q.sections.find((s) => s.id === 'security').lines[0].total, 3 * dev.price);
   assert.ok(q.totals.USD > 0 && q.totals.RUB > 0);
   assert.equal(q.isFrom, false);
+});
+
+test('расчёт: оборудование растёт с уровнем пакета', () => {
+  const eq = (c) => computeQuote(catalog, c).parts.find((p) => p.id === 'equipment').total;
+  assert.ok(eq({ devices: { sensor_door: 1 } }) < eq({ devices: { camera: 1 } }), 'камера → Оптима, оборудование дороже');
+  assert.ok(eq({ package: 'optima' }) < eq({ package: 'maxi' }));
 });
 
 test('расчёт: «дешевле» предлагается, только если функции старшего пакета отключены', () => {
@@ -151,11 +172,18 @@ test('расчёт: индивидуальные пожелания — «по �
 });
 
 test('публичные данные не содержат цен позиций', () => {
-  const pc = JSON.stringify(publicCatalog(catalog));
-  assert.ok(!pc.includes('"price"') && !pc.includes('"setup"'));
-  assert.equal(publicCatalog(catalog).packages[0].fromPrice, packageFromPrice(catalog, 'base'));
-  const pq = JSON.stringify(publicQuote(computeQuote(catalog, { devices: { camera: 2 } })));
-  assert.ok(!pq.includes('"price"') && !pq.includes('"equipment"') && !pq.includes('"lines"'));
+  const pub = publicCatalog(catalog);
+  const { packages, ...rest } = pub;
+  assert.ok(!JSON.stringify(rest).includes('"price"') && !JSON.stringify(pub).includes('"setup"'), 'цены устройств и функций скрыты');
+  assert.equal(packages[0].equipmentTotal, equipmentTotal(catalog, 1), 'оборудование пакета — открыто, с ценами');
+  assert.ok(packages[0].equipment.every((i) => i.name && i.price > 0));
+  assert.equal(packages[0].fromPrice, undefined);
+  const pq = publicQuote(computeQuote(catalog, { devices: { camera: 2 } }));
+  assert.ok(!JSON.stringify(pq).includes('"lines"'));
+  for (const s of pq.sections) {
+    const priced = s.items.some((i) => 'price' in i);
+    assert.equal(priced, s.part === 'equipment', `цены строк только у оборудования (${s.id})`);
+  }
 });
 
 test('квиз → конфигурация по пресетам', () => {
@@ -212,9 +240,12 @@ test('заявка из конфигуратора: сервер сам пере
   const lead = notified.at(-1);
   assert.equal(lead.package, 'Оптима');
   assert.ok(lead.configurator.quote.total > 1);
-  assert.ok(lead.configurator.quote.sections[0].lines.length, 'в заявке есть строки с ценами');
+  assert.ok(lead.configurator.quote.sections.find((x) => x.part === 'devices').lines[0].price > 0, 'в заявке есть строки с ценами');
+  assert.equal(lead.configurator.quote.parts.length, 3);
   const msg = leadToTelegram(lead);
   assert.match(msg, /Пакет: Оптима/);
+  assert.match(msg, /Стоимость системы/);
+  assert.match(msg, /Стоимость оборудования/);
   assert.match(msg, /Видеокамера ×2/);
 });
 
@@ -238,4 +269,71 @@ test('каталог перечитывается при изменении фа
   assert.equal((await store.get()).packages[0].name, 'Базовый-2');
   assert.ok(logs.some((m) => m.includes('предыдущей версии')));
   await writeFile(file, await readFile(new URL('../data/configurator.json', import.meta.url)));
+});
+
+// --- Excel ---
+test('Excel: выгрузка и загрузка без потерь', async () => {
+  const buf = await catalogToXlsx(catalog);
+  const { catalog: back, errors } = await xlsxToCatalog(buf, { base: catalog });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(back, catalog);
+});
+
+async function editXlsx(fn) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await catalogToXlsx(catalog));
+  fn(wb);
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+test('Excel: правка цены и лимита применяется', async () => {
+  const buf = await editXlsx((wb) => {
+    wb.getWorksheet('Устройства').getRow(2).getCell(6).value = '123,5';
+    const eq = wb.getWorksheet('Оборудование');
+    eq.addRow([1, 'router', 'Роутер', 99]);
+  });
+  const { catalog: c, errors } = await xlsxToCatalog(buf);
+  assert.deepEqual(errors, []);
+  assert.equal(c.devices[0].price, 123.5);
+  assert.equal(equipmentTotal(c, 1), equipmentTotal(catalog, 1) + 99);
+});
+
+test('Excel: ошибки с листом и строкой, каталог не собирается', async () => {
+  const buf = await editXlsx((wb) => {
+    wb.getWorksheet('Устройства').getRow(3).getCell(6).value = 'дорого';
+    wb.getWorksheet('Устройства').getRow(4).getCell(3).value = 'nope';
+  });
+  const { errors } = await xlsxToCatalog(buf);
+  assert.match(errors.join('\n'), /Устройства, строка 3, цена устройства: «дорого»/);
+  const buf2 = await editXlsx((wb) => { wb.getWorksheet('Устройства').getRow(4).getCell(3).value = 'nope'; });
+  assert.match((await xlsxToCatalog(buf2)).errors.join('\n'), /неизвестная группа nope/);
+  const buf3 = await editXlsx((wb) => wb.removeWorksheet(wb.getWorksheet('Функции').id));
+  assert.match((await xlsxToCatalog(buf3)).errors.join('\n'), /нет листа «Функции»/);
+  assert.deepEqual((await xlsxToCatalog(Buffer.from('not excel'))).errors, ['файл не читается как Excel (.xlsx)']);
+});
+
+test('admin API: Excel только с токеном; загрузка с ошибкой не меняет каталог; удачная — с резервной копией', async () => {
+  assert.equal((await fetch(`${base}/api/admin/catalog.xlsx`)).status, 401);
+  assert.equal((await fetch(`${base}/api/admin/catalog.xlsx?token=x`)).status, 401);
+  const res = await fetch(`${base}/api/admin/catalog.xlsx`, { headers: { Authorization: 'Bearer t' } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /spreadsheetml/);
+  const xlsx = Buffer.from(await res.arrayBuffer());
+
+  const post = (body, token = 't') => fetch(`${base}/api/admin/catalog.xlsx`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+  assert.equal((await post(xlsx, 'bad')).status, 401);
+
+  const bad = await editXlsx((wb) => { wb.getWorksheet('Пакеты').getRow(2).getCell(3).value = 'x'; });
+  const r1 = await post(bad);
+  assert.equal(r1.status, 422);
+  assert.ok((await r1.json()).errors.length);
+
+  const good = await editXlsx((wb) => { wb.getWorksheet('Пакеты').getRow(2).getCell(2).value = 'Старт'; });
+  const r2 = await post(good);
+  assert.equal(r2.status, 200);
+  const j = await r2.json();
+  assert.match(j.backup, /^configurator-.*\.json$/);
+  const pub = await (await fetch(`${base}/api/configurator`)).json();
+  assert.equal(pub.catalog.packages[0].name, 'Старт');
+  await post(xlsx);
 });

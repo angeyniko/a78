@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, copyFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
@@ -18,11 +19,17 @@ export function validateCatalog(c) {
     pkgIds.add(p.id);
     if (!p.name) err(`пакет ${p.id}: нет name`);
     if (!Number.isInteger(p.level)) err(`пакет ${p.id}: level должен быть целым`);
-    else if (!Array.isArray(c.levels?.[p.level]) || !c.levels[p.level].length) err(`пакет ${p.id}: нет состава уровня ${p.level} в levels`);
+    else if (!Array.isArray(c.equipment?.[p.level]) || !c.equipment[p.level].length) err(`пакет ${p.id}: нет оборудования уровня ${p.level} (equipment)`);
   }
   if (!(c.packages || []).some((p) => p.unlimited)) err('нужен хотя бы один пакет с unlimited: true (Индивидуальный)');
-  for (const [lvl, items] of Object.entries(c.levels || {})) {
-    for (const it of items) if (!it.name || !isNum(it.price)) err(`уровень ${lvl}: у «${it.name}» нет name или цены`);
+  for (const [lvl, items] of Object.entries(c.equipment || {})) {
+    if (!Array.isArray(items)) { err(`оборудование уровня ${lvl}: должен быть список`); continue; }
+    const ids = new Set();
+    for (const it of items) {
+      if (!it.name || !isNum(it.price)) err(`оборудование уровня ${lvl}: у «${it.name || it.id}» нет названия или цены`);
+      if (it.id && ids.has(it.id)) err(`оборудование уровня ${lvl}: повторяется id «${it.id}»`);
+      ids.add(it.id);
+    }
   }
 
   const groupIds = new Set();
@@ -41,8 +48,8 @@ export function validateCatalog(c) {
     devIds.add(d.id);
     if (!groupIds.has(d.group)) err(`устройство ${d.id}: неизвестная группа ${d.group}`);
     if (!stepIds.has(d.step)) err(`устройство ${d.id}: неизвестный шаг ${d.step}`);
-    if (!isNum(d.price)) err(`устройство ${d.id}: нет цены оборудования (price)`);
-    if (!isNum(d.setup)) err(`устройство ${d.id}: нет цены настройки (setup)`);
+    if (!isNum(d.price)) err(`устройство ${d.id}: нет цены устройства (price)`);
+    if (!isNum(d.setup)) err(`устройство ${d.id}: нет цены подключения и настройки (setup)`);
   }
   const fnIds = new Set();
   for (const f of c.functions || []) {
@@ -62,7 +69,7 @@ export function validateCatalog(c) {
 /** Сколько позиций с пометкой todo (условная цена). */
 export function countTodo(c) {
   let n = c.currency?.todo ? 1 : 0;
-  for (const items of Object.values(c.levels || {})) n += items.filter((i) => i.todo).length;
+  for (const items of Object.values(c.equipment || {})) n += items.filter((i) => i.todo).length;
   n += (c.devices || []).filter((d) => d.todo).length;
   n += (c.functions || []).filter((f) => f.todo).length;
   return n;
@@ -97,8 +104,36 @@ export function createCatalogStore(file, log = () => {}) {
     return current;
   }
 
+  /**
+   * Замена каталога (загрузка из Excel): проверка → резервная копия текущего файла в backups/ →
+   * запись через временный файл (сайт никогда не увидит наполовину записанный каталог).
+   * Возвращает { ok, errors?, backup? }.
+   */
+  async function replace(data) {
+    const errors = validateCatalog(data);
+    if (errors.length) return { ok: false, errors };
+    const dir = path.join(path.dirname(file), 'backups');
+    await mkdir(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    let backup = null;
+    try {
+      backup = path.join(dir, `${path.basename(file, '.json')}-${stamp}.json`);
+      await copyFile(file, backup);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      backup = null;
+    }
+    const tmp = `${file}.tmp`;
+    await writeFile(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    await rename(tmp, file);
+    mtime = 0; // перечитать при следующем запросе
+    log(`каталог конфигуратора заменён${backup ? `, прежняя версия: ${backup}` : ''}`);
+    return { ok: true, backup };
+  }
+
   return {
     file,
+    replace,
     async get() {
       loading ??= reload().finally(() => { loading = null; });
       try {

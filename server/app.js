@@ -5,6 +5,7 @@ import { validateLead } from './validate.js';
 import { createRateLimiter } from './rateLimit.js';
 import { leadsToCsv } from './format.js';
 import { computeQuote, publicQuote, publicCatalog } from './configurator/quote.js';
+import { catalogToXlsx, xlsxToCatalog } from './configurator/excel.js';
 import { CURRENCIES } from '../src/configurator/money.js';
 
 const MIME = {
@@ -14,6 +15,8 @@ const MIME = {
   '.xml': 'application/xml',
 };
 const MAX_BODY = 20 * 1024;
+const MAX_XLSX = 5 * 1024 * 1024;
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 function send(res, status, body, headers = {}) {
   const isText = typeof body === 'string' || Buffer.isBuffer(body);
@@ -25,25 +28,28 @@ function send(res, status, body, headers = {}) {
   res.end(isText ? body : JSON.stringify(body));
 }
 
-function readJson(req) {
+function readRaw(req, limit) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(Object.assign(new Error('too large'), { status: 413 }));
         req.destroy();
         return;
       }
       chunks.push(c);
     });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || 'null')); }
-      catch { reject(Object.assign(new Error('bad json'), { status: 400 })); }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readJson(req) {
+  const buf = await readRaw(req, MAX_BODY);
+  try { return JSON.parse(buf.toString('utf8') || 'null'); }
+  catch { throw Object.assign(new Error('bad json'), { status: 400 }); }
 }
 
 function tokenMatches(given, expected) {
@@ -167,6 +173,40 @@ export function createApp({
     return send(res, 200, { ok: true, count: leads.length, leads });
   }
 
+  // Каталог конфигуратора в Excel: скачать (GET) и загрузить исправленный (POST, тело — файл .xlsx).
+  async function adminCatalogXlsx(req, res, url) {
+    if (!isAdmin(req, url)) return send(res, 401, { ok: false, error: 'Нужен токен' });
+    if (!catalogStore) return send(res, 404, { ok: false, error: 'Конфигуратор не настроен' });
+    if (req.method === 'GET') {
+      const xlsx = await catalogToXlsx(await catalogStore.get());
+      const date = new Date().toISOString().slice(0, 10);
+      res.writeHead(200, {
+        'Content-Type': XLSX_TYPE,
+        'Content-Disposition': `attachment; filename="configurator-${date}.xlsx"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(xlsx);
+    }
+    let buf;
+    try {
+      buf = await readRaw(req, MAX_XLSX);
+    } catch (err) {
+      return send(res, err.status || 400, { ok: false, error: err.status === 413 ? 'Файл больше 5 МБ' : 'Не удалось прочитать файл' });
+    }
+    if (!buf.length) return send(res, 400, { ok: false, error: 'Пустой файл' });
+    const { catalog, errors } = await xlsxToCatalog(buf, { base: await catalogStore.get().catch(() => ({})) });
+    if (errors.length) return send(res, 422, { ok: false, error: 'В файле есть ошибки — каталог не изменён', errors });
+    const result = await catalogStore.replace(catalog);
+    if (!result.ok) return send(res, 422, { ok: false, error: 'В файле есть ошибки — каталог не изменён', errors: result.errors });
+    const fresh = await catalogStore.get();
+    return send(res, 200, {
+      ok: true,
+      backup: result.backup ? path.basename(result.backup) : null,
+      counts: { packages: fresh.packages.length, devices: fresh.devices.length, functions: fresh.functions.length },
+    });
+  }
+
   async function serveStatic(req, res, url) {
     if (!root) return send(res, 404, 'Not found');
     let rel;
@@ -217,6 +257,10 @@ export function createApp({
       if (url.pathname === '/api/configurator/quote' && req.method === 'POST') return await postQuote(req, res);
       const specMatch = url.pathname.match(/^\/api\/leads\/([0-9a-f-]{36})\/spec\.pdf$/);
       if (specMatch && req.method === 'GET') return await getSpecPdf(req, res, url, specMatch[1]);
+      if (url.pathname === '/api/admin/catalog.xlsx') {
+        if (req.method === 'GET' || req.method === 'POST') return await adminCatalogXlsx(req, res, url);
+        return send(res, 405, { ok: false, error: 'Метод не поддерживается' }, { Allow: 'GET, POST' });
+      }
       if (url.pathname === '/api/health') return send(res, 200, { ok: true });
       if (req.method === 'GET' || req.method === 'HEAD') return await serveStatic(req, res, url);
       return send(res, 405, 'Method not allowed');

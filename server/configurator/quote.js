@@ -3,15 +3,26 @@ import {
 } from '../../src/configurator/rules.js';
 import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 
-export function levelPrice(catalog, level) {
-  return round2((catalog.levels[level] || []).reduce((s, i) => s + i.price, 0));
+// Спецификация = стоимость системы + стоимость устройств + стоимость оборудования.
+//  • система — подключение и настройка устройств (setup × кол-во) + функции пакета;
+//    функции считаются, когда выбрано хотя бы одно устройство;
+//  • устройства — цена самих устройств (price × кол-во);
+//  • оборудование — общее управление по уровню пакета (equipment[уровень]);
+//    считается, когда выбран пакет или хотя бы одно устройство.
+// Пока ничего не выбрано — всё 0.
+export const PARTS = [
+  { id: 'system', name: 'Стоимость системы', hint: 'Подключение и настройка устройств, функции' },
+  { id: 'devices', name: 'Стоимость устройств', hint: 'Датчики, выключатели, камеры и другие устройства' },
+  { id: 'equipment', name: 'Стоимость оборудования', hint: 'Общее управление: ПК, ИБП, Zigbee, накопитель' },
+];
+
+/** Рекомендуемое оборудование уровня пакета. */
+export function equipmentOf(catalog, level) {
+  return (catalog.equipment?.[level] || []).map((i) => ({ id: i.id, name: i.name, price: i.price }));
 }
 
-/** Цена «от» для пакета: уровень системы + функции пакета, которым не нужны устройства. */
-export function packageFromPrice(catalog, pkgId) {
-  const pkg = getPackage(catalog, pkgId);
-  const fns = catalog.functions.filter((f) => f.packages.includes(pkgId) && !f.requires?.length);
-  return round2(levelPrice(catalog, pkg.level) + fns.reduce((s, f) => s + f.price, 0));
+export function equipmentTotal(catalog, level) {
+  return round2(equipmentOf(catalog, level).reduce((s, i) => s + i.price, 0));
 }
 
 /**
@@ -28,36 +39,53 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
     adjusted = true;
   }
   const pkg = getPackage(catalog, pkgId);
+  const hasDevices = Object.keys(config.devices).length > 0;
+  const selected = catalog.devices.filter((d) => config.devices[d.id]);
   const sections = [];
 
-  sections.push({
-    id: 'system',
-    name: `Уровень системы: ${pkg.name}`,
-    lines: (catalog.levels[pkg.level] || []).map((i) => ({ name: i.name, qty: 1, price: i.price, total: i.price })),
-  });
-
-  for (const step of catalog.steps) {
-    const lines = catalog.devices
-      .filter((d) => d.step === step.id && config.devices[d.id])
-      .map((d) => {
+  // --- стоимость системы ---
+  if (selected.length) {
+    sections.push({
+      id: 'setup', part: 'system', name: 'Подключение и настройка устройств',
+      lines: selected.map((d) => {
         const qty = config.devices[d.id];
-        const equipment = round2(qty * d.price);
-        const setup = round2(qty * d.setup);
-        return { id: d.id, name: d.name, qty, price: d.price, setupPrice: d.setup, equipment, setup, total: round2(equipment + setup) };
-      });
-    if (lines.length) sections.push({ id: step.id, name: step.title, lines });
+        return { id: d.id, name: d.name, qty, price: d.setup, total: round2(qty * d.setup) };
+      }),
+    });
   }
-
-  const fns = activeFunctions(catalog, config, pkgId);
+  const fns = hasDevices ? activeFunctions(catalog, config, pkgId) : [];
   if (fns.length) {
-    sections.push({ id: 'functions', name: 'Функции', lines: fns.map((f) => ({ id: f.id, name: f.name, qty: 1, price: f.price, total: f.price })) });
+    sections.push({ id: 'functions', part: 'system', name: 'Функции', lines: fns.map((f) => ({ id: f.id, name: f.name, qty: 1, price: f.price, total: f.price })) });
   }
   if (config.custom.length && pkg.unlimited) {
-    sections.push({ id: 'custom', name: 'Индивидуальные пожелания', lines: config.custom.map((text) => ({ name: text, onRequest: true, total: 0 })) });
+    sections.push({ id: 'custom', part: 'system', name: 'Индивидуальные пожелания', lines: config.custom.map((text) => ({ name: text, onRequest: true, total: 0 })) });
+  }
+
+  // --- стоимость устройств: по разделам конфигуратора ---
+  for (const step of catalog.steps) {
+    const lines = selected
+      .filter((d) => d.step === step.id)
+      .map((d) => {
+        const qty = config.devices[d.id];
+        return { id: d.id, name: d.name, qty, price: d.price, total: round2(qty * d.price) };
+      });
+    if (lines.length) sections.push({ id: step.id, part: 'devices', name: step.title, lines });
+  }
+
+  // --- стоимость оборудования ---
+  if (hasDevices || config.package) {
+    sections.push({
+      id: 'equipment', part: 'equipment', name: `Оборудование пакета «${pkg.name}»`,
+      lines: equipmentOf(catalog, pkg.level).map((i) => ({ id: i.id, name: i.name, qty: 1, price: i.price, total: i.price })),
+    });
   }
 
   for (const s of sections) s.total = round2(s.lines.reduce((sum, l) => sum + l.total, 0));
-  const total = round2(sections.reduce((s, x) => s + x.total, 0));
+  const parts = PARTS.map((p) => ({
+    ...p,
+    total: round2(sections.filter((s) => s.part === p.id).reduce((sum, s) => sum + s.total, 0)),
+  }));
+  const total = round2(parts.reduce((s, p) => s + p.total, 0));
   const totals = {};
   for (const cur of CURRENCIES) {
     const v = convert(total, cur, catalog.currency);
@@ -81,6 +109,8 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
     level: pkg.level,
     auto: !config.package,
     adjusted,
+    empty: total === 0 && !config.custom.length,
+    parts,
     sections,
     total,
     totals,
@@ -92,20 +122,27 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
   };
 }
 
-/** Расчёт для браузера: суммы разделов и итог, без цен по строкам. */
+/**
+ * Расчёт для браузера: итоги частей и разделов. Цены по строкам — только у оборудования
+ * (его состав и цены посетитель и так видит в карточке пакета).
+ */
 export function publicQuote(q) {
   return {
     ...q,
     sections: q.sections.map((s) => ({
       id: s.id,
+      part: s.part,
       name: s.name,
       total: s.total,
-      items: s.id === 'system' ? [] : s.lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, onRequest: !!l.onRequest })),
+      items: s.lines.map((l) => ({
+        id: l.id, name: l.name, qty: l.qty, onRequest: !!l.onRequest,
+        ...(s.part === 'equipment' ? { price: l.price } : {}),
+      })),
     })),
   };
 }
 
-/** Каталог для браузера: без цен позиций, но с суммами уровней и ценами «от» по пакетам. */
+/** Каталог для браузера: без цен устройств и функций; оборудование пакетов — с ценами. */
 export function publicCatalog(catalog) {
   return {
     version: catalog.version,
@@ -113,8 +150,9 @@ export function publicCatalog(catalog) {
     packages: sortedPackages(catalog).map((p) => ({
       id: p.id, name: p.name, level: p.level, tagline: p.tagline, forWhom: p.forWhom,
       highlights: p.highlights || [], popular: !!p.popular, unlimited: !!p.unlimited,
-      levelPrice: levelPrice(catalog, p.level), fromPrice: packageFromPrice(catalog, p.id),
+      equipment: equipmentOf(catalog, p.level), equipmentTotal: equipmentTotal(catalog, p.level),
     })),
+    parts: PARTS,
     groups: catalog.groups.map((g) => ({ id: g.id, name: g.name, limits: g.limits || {} })),
     steps: catalog.steps,
     devices: catalog.devices.map((d) => ({ id: d.id, group: d.group, step: d.step, icon: d.icon, name: d.name, benefit: d.benefit })),

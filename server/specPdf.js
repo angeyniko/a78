@@ -6,12 +6,11 @@ const FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts');
 const C = { text: '#111827', muted: '#5b6475', line: '#e3e6ec', band: '#f4f6f9', accent: '#d9700a' };
 const PAGE = { margin: 40, width: 595.28, height: 841.89 };
 const COLS = [
-  { key: 'n', title: '№', w: 24, align: 'left' },
-  { key: 'name', title: 'Наименование', w: 205, align: 'left' },
-  { key: 'qty', title: 'Кол-во', w: 42, align: 'right' },
-  { key: 'price', title: 'Оборуд., ед.', w: 80, align: 'right' },
-  { key: 'setup', title: 'Настройка, ед.', w: 82, align: 'right' },
-  { key: 'total', title: 'Сумма', w: 82, align: 'right' },
+  { key: 'n', title: '№', w: 26, align: 'left' },
+  { key: 'name', title: 'Наименование', w: 257, align: 'left' },
+  { key: 'qty', title: 'Кол-во', w: 46, align: 'right' },
+  { key: 'price', title: 'Цена за ед.', w: 93, align: 'right' },
+  { key: 'total', title: 'Сумма', w: 93, align: 'right' },
 ];
 
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -31,20 +30,25 @@ export function specRows(quote, currency) {
   const k = Number.isFinite(rate) ? rate : 1;
   const conv = (v) => round2(v * k);
   let n = 0;
-  const sections = quote.sections.map((s) => {
+  const section = (s) => {
     const rows = s.lines.map((l) => {
       n += 1;
       if (l.onRequest) return { n, name: l.name, onRequest: true, total: 0 };
-      if (l.setupPrice != null) {
-        const price = conv(l.price);
-        const setup = conv(l.setupPrice);
-        return { n, name: l.name, qty: l.qty, price, setup, total: round2(l.qty * (price + setup)) };
-      }
-      return { n, name: l.name, qty: l.qty, total: conv(l.total) };
+      // старые заявки: цена устройства и настройки в одной строке (setupPrice)
+      const unit = l.setupPrice != null ? l.price + l.setupPrice : l.price;
+      if (unit == null) return { n, name: l.name, qty: l.qty, total: conv(l.total) };
+      const price = conv(unit);
+      return { n, name: l.name, qty: l.qty, price, total: round2(l.qty * price) };
     });
     return { id: s.id, name: s.name, rows, total: round2(rows.reduce((t, r) => t + r.total, 0)) };
+  };
+  // Новый расчёт — три части; старые заявки (без parts) — одна часть без заголовка.
+  const parts = (quote.parts || [{ id: null, name: '' }]).map((p) => {
+    const sections = quote.sections.filter((s) => !p.id || s.part === p.id).map(section);
+    return { id: p.id, name: p.name, sections, total: round2(sections.reduce((t, s) => t + s.total, 0)) };
   });
-  return { currency: cur, rate: k, sections, total: round2(sections.reduce((t, s) => t + s.total, 0)) };
+  const sections = parts.flatMap((p) => p.sections);
+  return { currency: cur, rate: k, parts, sections, total: round2(parts.reduce((t, p) => t + p.total, 0)) };
 }
 
 /** PDF спецификации по заявке из конфигуратора. Возвращает Buffer. */
@@ -117,33 +121,41 @@ export async function buildSpecPdf(lead, { site, currency } = {}) {
   const m = (v) => money(v, spec.currency);
 
   header();
-  for (const s of spec.sections) {
-    ensure(40);
-    doc.rect(left, y, width, 20).fillColor(C.band).fill();
-    doc.font('b').fontSize(10).fillColor(C.text).text(s.name, left + 6, y + 5, { width: width - 120 });
-    const sTotal = s.id === 'custom' ? 'по запросу' : m(s.total);
-    doc.text(sTotal, left, y + 5, { width: width - 6, align: 'right' });
-    y += 24;
-    for (const r of s.rows) {
-      doc.font('r').fontSize(9);
-      const h = Math.max(14, doc.heightOfString(r.name, { width: COLS[1].w - 6 }) + 5);
-      ensure(h);
-      doc.font('r').fontSize(9); // после переноса страницы шапка таблицы меняет шрифт
-      const cells = {
-        n: String(r.n),
-        name: r.name,
-        qty: r.onRequest ? '' : String(r.qty ?? ''),
-        price: r.price != null ? m(r.price) : '',
-        setup: r.setup != null ? m(r.setup) : '',
-        total: r.onRequest ? 'по запросу' : m(r.total),
-      };
-      doc.fillColor(C.text);
-      COLS.forEach((c, i) => doc.text(cells[c.key], colX[i] + 3, y + 2, { width: c.w - 6, align: c.align }));
-      y += h;
-      doc.moveTo(left, y).lineTo(right, y).lineWidth(0.4).strokeColor(C.line).stroke();
-      y += 2;
+  for (const part of spec.parts) {
+    if (part.id) {
+      ensure(60);
+      doc.rect(left, y, width, 24).fillColor(C.accent).fill();
+      doc.font('b').fontSize(11).fillColor('#ffffff').text(part.name, left + 6, y + 6, { width: width - 140 });
+      doc.text(part.sections.length ? m(part.total) : '—', left, y + 6, { width: width - 6, align: 'right' });
+      y += 28;
     }
-    y += 6;
+    for (const s of part.sections) {
+      ensure(40);
+      doc.rect(left, y, width, 20).fillColor(C.band).fill();
+      doc.font('b').fontSize(10).fillColor(C.text).text(s.name, left + 6, y + 5, { width: width - 120 });
+      const sTotal = s.id === 'custom' ? 'по запросу' : m(s.total);
+      doc.text(sTotal, left, y + 5, { width: width - 6, align: 'right' });
+      y += 24;
+      for (const r of s.rows) {
+        doc.font('r').fontSize(9);
+        const h = Math.max(14, doc.heightOfString(r.name, { width: COLS[1].w - 6 }) + 5);
+        ensure(h);
+        doc.font('r').fontSize(9); // после переноса страницы шапка таблицы меняет шрифт
+        const cells = {
+          n: String(r.n),
+          name: r.name,
+          qty: r.onRequest ? '' : String(r.qty ?? ''),
+          price: r.price != null ? m(r.price) : '',
+          total: r.onRequest ? 'по запросу' : m(r.total),
+        };
+        doc.fillColor(C.text);
+        COLS.forEach((c, i) => doc.text(cells[c.key], colX[i] + 3, y + 2, { width: c.w - 6, align: c.align }));
+        y += h;
+        doc.moveTo(left, y).lineTo(right, y).lineWidth(0.4).strokeColor(C.line).stroke();
+        y += 2;
+      }
+      y += 6;
+    }
   }
 
   // --- итог ---
@@ -163,7 +175,7 @@ export async function buildSpecPdf(lead, { site, currency } = {}) {
   y += 10;
   const notes = [
     'Расчёт предварительный. Окончательная стоимость — после осмотра объекта инженером.',
-    'В стоимость устройств входят оборудование, подключение, настройка, пусконаладка и обучение.',
+    'Стоимость системы — подключение, настройка устройств и функции; стоимость устройств — сами устройства; оборудование — общее управление системой (ПК, ИБП, Zigbee, накопитель).',
     quote.isFrom ? 'Позиции «по запросу» инженер рассчитает отдельно.' : '',
   ].filter(Boolean);
   doc.font('r').fontSize(9).fillColor(C.muted);

@@ -4,10 +4,10 @@ import AppIcon from './AppIcon.vue';
 import { packageBase } from '../config.js';
 import { openLead } from '../store.js';
 import { trackGoal } from '../composables/useLead.js';
-import { formatMoney } from '../configurator/money.js';
+import EquipmentList from './EquipmentList.vue';
 import { loadCatalog } from '../composables/useCatalog.js';
 
-// Пакеты и цены «от» — из каталога конфигуратора (data/configurator.json), как и в самом конфигураторе.
+// Пакеты и стоимость рекомендуемого оборудования — из каталога конфигуратора (data/configurator.json), как и в самом конфигураторе.
 const packages = ref([]);
 const currency = ref('BYN');
 const failed = ref(false);
@@ -56,16 +56,14 @@ function consult(p) {
           <p class="pkg__tagline">{{ p.tagline }}</p>
           <p class="pkg__for"><AppIcon name="home" :size="16" />{{ p.forWhom }}</p>
 
-          <div class="pkg__price">
-            <small>от</small> <b>{{ formatMoney(p.fromPrice, currency) }}</b>
-          </div>
-
           <ul>
             <li v-for="(item, k) in p.highlights" :key="item" :class="{ inherit: k === 0 && item.startsWith('Всё из') }">
               <AppIcon :name="k === 0 && item.startsWith('Всё из') ? 'layers' : 'check'" :size="18" :stroke="2.4" />
               {{ item }}
             </li>
           </ul>
+
+          <EquipmentList class="pkg__eq" :items="p.equipment" :total="p.equipmentTotal" :currency="currency" />
 
           <a class="btn btn--block" :class="p.popular ? 'btn--primary' : 'btn--ghost'" :href="confUrl(p)">
             Собрать «{{ p.name }}»
@@ -101,7 +99,7 @@ function consult(p) {
 <style scoped>
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
 }
@@ -182,31 +180,25 @@ h3 {
   flex: none;
 }
 
-.pkg__price {
-  margin: 18px 0;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.pkg__price small {
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.pkg__price b {
-  font-size: 26px;
-  letter-spacing: -0.02em;
-}
-
 ul {
   list-style: none;
   padding: 0;
-  margin: 0 0 24px;
+  margin: 18px 0 20px;
   display: grid;
   gap: 10px;
   flex: 1;
   align-content: start;
+}
+
+.pkg .btn--block {
+  padding-inline: 16px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.pkg__eq {
+  margin-bottom: 18px;
 }
 
 li {
@@ -314,7 +306,7 @@ li.inherit svg {
 
 @media (max-width: 1140px) {
   .grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 20px;
   }
 }

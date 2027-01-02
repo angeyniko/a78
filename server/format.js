@@ -34,9 +34,14 @@ export function leadToTelegram(lead) {
   if (q) {
     const alt = Object.entries(q.totals || {}).filter(([c]) => c !== q.currency).map(([c, v]) => `${money(v)} ${c}`).join(' · ');
     lines.push(`💰 ${q.isFrom ? 'от ' : ''}${money(q.total)} ${esc(q.currency)}${alt ? ` (≈ ${alt})` : ''}`);
-    for (const s of q.sections) {
-      const items = s.id === 'system' ? '' : ': ' + s.lines.map((l) => (l.onRequest ? l.name : `${l.name}${l.qty > 1 ? ' ×' + l.qty : ''}`)).join(', ');
-      lines.push(`• ${esc(s.name)} — ${s.lines.some((l) => l.onRequest) ? 'по запросу' : money(s.total)}${esc(items)}`);
+    // Новый расчёт — три части (система, устройства, оборудование); старые заявки — только разделы.
+    for (const p of q.parts || [{ id: null }]) {
+      if (p.id) lines.push(`<b>${esc(p.name)}: ${money(p.total)}</b>`);
+      for (const s of q.sections.filter((x) => !p.id || x.part === p.id)) {
+        const items = s.id === 'system' || s.part === 'equipment' || s.id === 'setup'
+          ? '' : ': ' + s.lines.map((l) => (l.onRequest ? l.name : `${l.name}${l.qty > 1 ? ' ×' + l.qty : ''}`)).join(', ');
+        lines.push(`• ${esc(s.name)} — ${s.lines.some((l) => l.onRequest) ? 'по запросу' : money(s.total)}${esc(items)}`);
+      }
     }
   }
   if (lead.comment) lines.push(`📝 ${esc(lead.comment)}`);
