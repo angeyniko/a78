@@ -6,7 +6,10 @@ export const TYPE_TITLES = {
   configurator: 'Конфигуратор',
   industrial: 'Промышленная автоматизация',
 };
-export const CONTACT_TITLES = { call: 'звонок', telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber' };
+export const CONTACT_TITLES = { call: 'звонок', telegram: 'Telegram', email: 'e-mail', whatsapp: 'WhatsApp', viber: 'Viber' };
+// Способы связи заявки: новые — массив contacts, старые записи — одно поле contact.
+export const contactsText = (lead) => (lead.contacts || [lead.contact]).filter(Boolean).map((c) => CONTACT_TITLES[c] || c).join(', ');
+const tgLink = (t) => (t.startsWith('@') ? `https://t.me/${t.slice(1)}` : `https://t.me/${t}`);
 
 const money = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -14,9 +17,11 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function leadToTelegram(lead) {
   const lines = [
     `${lead.type === 'industrial' ? '🏭' : '🏠'} <b>Новая заявка: ${esc(TYPE_TITLES[lead.type] || lead.type)}</b>`,
-    `📞 ${esc(lead.phone)}${lead.name ? ' — ' + esc(lead.name) : ''}`,
-    `💬 Связь: ${esc(CONTACT_TITLES[lead.contact] || lead.contact)}`,
+    lead.phone ? `📞 ${esc(lead.phone)}${lead.name ? ' — ' + esc(lead.name) : ''}` : `👤 ${esc(lead.name || 'без имени')}`,
   ];
+  if (lead.telegram) lines.push(`✈️ Telegram: <a href="${esc(tgLink(lead.telegram))}">${esc(lead.telegram)}</a>`);
+  if (lead.email) lines.push(`✉️ ${esc(lead.email)}`);
+  lines.push(`💬 Связь: ${esc(contactsText(lead))}`);
   if (lead.task) lines.push(`🛠 Задача: ${esc(lead.task)}`);
   if (lead.quiz) {
     const q = lead.quiz;
@@ -39,7 +44,7 @@ export function leadToTelegram(lead) {
   return lines.join('\n');
 }
 
-const CSV_COLUMNS = ['createdAt', 'type', 'name', 'phone', 'contact', 'task', 'package', 'total', 'objectType', 'area', 'stage', 'features',
+const CSV_COLUMNS = ['createdAt', 'type', 'name', 'phone', 'email', 'telegram', 'contacts', 'task', 'package', 'total', 'objectType', 'area', 'stage', 'features',
   'comment', 'utm_source', 'utm_medium', 'utm_campaign', 'page', 'ip'];
 
 function csvCell(v) {
@@ -54,6 +59,7 @@ export function leadsToCsv(leads) {
       ...l,
       ...(l.quiz || {}),
       ...(l.utm || {}),
+      contacts: contactsText(l),
       phone: l.phone, // телефон без экранирования «'»: начинается с «+», но это не формула
       features: (l.quiz?.features || []).join(', '),
       total: l.configurator?.quote ? `${l.configurator.quote.isFrom ? 'от ' : ''}${l.configurator.quote.total}` : '',

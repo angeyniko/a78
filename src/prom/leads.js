@@ -19,7 +19,6 @@ export function promLead(task, { title, subtitle, source }) {
     source,
     extra: task ? { task } : {},
     submitLabel: 'Обсудить задачу',
-    showComment: true,
     commentPlaceholder: COMMENT,
   };
 }

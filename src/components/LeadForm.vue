@@ -1,7 +1,8 @@
 <script setup>
 import { reactive, ref, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { formatPhone, isValidPhone } from '../utils/phone.js';
+import { formatPhone } from '../utils/phone.js';
+import { contactErrors } from '../utils/contact.js';
 import { sendLead } from '../composables/useLead.js';
 import { site } from '../config.js';
 
@@ -9,8 +10,8 @@ const props = defineProps({
   type: { type: String, default: 'consultation' },
   extra: { type: Object, default: () => ({}) },
   submitLabel: { type: String, default: 'Получить консультацию' },
-  showComment: { type: Boolean, default: false },
-  commentPlaceholder: { type: String, default: 'Например: дом 150 м², идёт ремонт, интересуют свет и отопление' },
+  showComment: { type: Boolean, default: true },
+  commentPlaceholder: { type: String, default: 'Опишите задачу или проблему: что есть сейчас и что нужно получить' },
   source: { type: String, default: '' },
   // true — родитель сам показывает экран «спасибо» (получает ответ сервера в событии success)
   hideSuccess: { type: Boolean, default: false },
@@ -18,20 +19,40 @@ const props = defineProps({
 const emit = defineEmits(['success']);
 
 const uid = Math.random().toString(36).slice(2, 8);
-const form = reactive({ name: '', phone: '', contact: 'call', comment: '', website: '' });
-const touched = ref(false);
+const form = reactive({ name: '', phone: '', email: '', telegram: '', contacts: ['call'], comment: '', website: '' });
+const submitted = ref(false);
 const sending = ref(false);
 const done = ref(false);
 const serverError = ref('');
+const serverFields = ref({});
 
-const contacts = [
+const methods = [
   { id: 'call', label: 'Звонок' },
   { id: 'telegram', label: 'Telegram' },
-  { id: 'viber', label: 'Viber' },
-  { id: 'whatsapp', label: 'WhatsApp' },
+  { id: 'email', label: 'E-mail' },
 ];
+const has = (m) => form.contacts.includes(m);
 
-const phoneError = computed(() => (touched.value && !isValidPhone(form.phone) ? 'Введите номер полностью' : ''));
+// Поля по выбранным способам: телефон — для звонка и Telegram (можно вместо логина), e-mail — для почты.
+const showPhone = computed(() => has('call') || has('telegram'));
+const phoneRequired = computed(() => has('call'));
+const telegramRequired = computed(() => has('telegram') && !has('call') && form.phone.replace(/\D/g, '').length <= 3);
+
+const errors = computed(() => {
+  const e = contactErrors({
+    contacts: form.contacts,
+    phone: showPhone.value ? form.phone : '',
+    email: has('email') ? form.email : '',
+    telegram: has('telegram') ? form.telegram : '',
+  });
+  return { ...serverFields.value, ...e };
+});
+const err = (f) => (submitted.value ? errors.value[f] || '' : '');
+
+function toggle(m) {
+  form.contacts = has(m) ? form.contacts.filter((c) => c !== m) : [...form.contacts, m];
+  serverFields.value = {};
+}
 
 function onPhoneInput(e) {
   form.phone = formatPhone(e.target.value);
@@ -42,23 +63,25 @@ function onPhoneFocus() {
   if (!form.phone) form.phone = '+375 (';
 }
 
-// Пустую заготовку «+375 (» убираем и не ругаемся, если человек просто прошёл мимо поля.
+// Пустую заготовку «+375 (» убираем, чтобы она не считалась номером.
 function onPhoneBlur() {
   if (form.phone.replace(/\D/g, '').length <= 3) form.phone = '';
-  else touched.value = true;
 }
 
 async function submit() {
-  touched.value = true;
+  submitted.value = true;
   serverError.value = '';
-  if (!isValidPhone(form.phone)) return;
+  serverFields.value = {};
+  if (Object.keys(errors.value).length) return;
   sending.value = true;
   try {
     const data = await sendLead({
       type: props.type,
       name: form.name,
-      phone: form.phone,
-      contact: form.contact,
+      phone: showPhone.value ? form.phone : '',
+      email: has('email') ? form.email : '',
+      telegram: has('telegram') ? form.telegram : '',
+      contacts: form.contacts,
       comment: [props.source && `Источник: ${props.source}`, form.comment].filter(Boolean).join('. '),
       website: form.website,
       consent: true,
@@ -66,8 +89,9 @@ async function submit() {
     });
     done.value = true;
     emit('success', data);
-  } catch (err) {
-    serverError.value = err.message;
+  } catch (e) {
+    serverError.value = e.message;
+    serverFields.value = e.fields || {};
   } finally {
     sending.value = false;
   }
@@ -80,8 +104,8 @@ async function submit() {
       <div class="done__icon"><AppIcon name="check" :size="34" :stroke="2.4" /></div>
       <h3>Заявка принята!</h3>
       <p>
-        Инженер свяжется с вами в течение <b>{{ site.responseTime }}</b> в рабочее время
-        ({{ site.workHours }}). Не хотите ждать — позвоните:
+        Инженер свяжется с вами выбранным способом в рабочее время ({{ site.workHours }}).
+        Не хотите ждать — позвоните:
         <a :href="site.phoneHref">{{ site.phone }}</a>
       </p>
     </div>
@@ -92,8 +116,20 @@ async function submit() {
         <input :id="`n-${uid}`" v-model="form.name" type="text" autocomplete="name" placeholder="Имя" maxlength="80" />
       </div>
 
-      <div class="field" :class="{ 'has-error': phoneError }">
-        <label :for="`p-${uid}`">Телефон <span class="req">*</span></label>
+      <fieldset class="field" :class="{ 'has-error': err('contacts') }">
+        <legend>Как удобнее связаться <small>можно несколько</small></legend>
+        <div class="chips">
+          <label v-for="m in methods" :key="m.id" class="chip" :class="{ active: has(m.id) }">
+            <input type="checkbox" class="sr-only" :checked="has(m.id)" @change="toggle(m.id)" />
+            <AppIcon v-if="has(m.id)" name="check" :size="16" :stroke="2.6" />
+            {{ m.label }}
+          </label>
+        </div>
+        <span v-if="err('contacts')" class="err">{{ err('contacts') }}</span>
+      </fieldset>
+
+      <div v-if="showPhone" class="field" :class="{ 'has-error': err('phone') }">
+        <label :for="`p-${uid}`">Телефон <span v-if="phoneRequired" class="req">*</span></label>
         <input
           :id="`p-${uid}`"
           :value="form.phone"
@@ -101,26 +137,48 @@ async function submit() {
           inputmode="tel"
           autocomplete="tel"
           placeholder="+375 (29) 123-45-67"
-          :aria-invalid="!!phoneError"
+          :aria-invalid="!!err('phone')"
           @input="onPhoneInput"
           @focus="onPhoneFocus"
           @blur="onPhoneBlur"
         />
-        <span v-if="phoneError" class="err">{{ phoneError }}</span>
+        <span v-if="err('phone')" class="err">{{ err('phone') }}</span>
       </div>
 
-      <fieldset class="field">
-        <legend>Как удобнее связаться</legend>
-        <div class="chips">
-          <label v-for="c in contacts" :key="c.id" class="chip" :class="{ active: form.contact === c.id }">
-            <input v-model="form.contact" type="radio" :value="c.id" class="sr-only" />
-            {{ c.label }}
-          </label>
-        </div>
-      </fieldset>
+      <div v-if="has('telegram')" class="field" :class="{ 'has-error': err('telegram') }">
+        <label :for="`t-${uid}`">Логин в Telegram <span v-if="telegramRequired" class="req">*</span></label>
+        <input
+          :id="`t-${uid}`"
+          v-model.trim="form.telegram"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="@username"
+          maxlength="80"
+          :aria-invalid="!!err('telegram')"
+        />
+        <span v-if="err('telegram')" class="err">{{ err('telegram') }}</span>
+        <span v-else class="hint">Или укажите телефон — найдём вас в Telegram по номеру</span>
+      </div>
+
+      <div v-if="has('email')" class="field" :class="{ 'has-error': err('email') }">
+        <label :for="`e-${uid}`">E-mail <span class="req">*</span></label>
+        <input
+          :id="`e-${uid}`"
+          v-model.trim="form.email"
+          type="email"
+          inputmode="email"
+          autocomplete="email"
+          placeholder="name@company.by"
+          maxlength="120"
+          :aria-invalid="!!err('email')"
+        />
+        <span v-if="err('email')" class="err">{{ err('email') }}</span>
+      </div>
 
       <div v-if="showComment" class="field">
-        <label :for="`c-${uid}`">Комментарий</label>
+        <label :for="`c-${uid}`">Запрос</label>
         <textarea
           :id="`c-${uid}`"
           v-model="form.comment"
@@ -144,7 +202,6 @@ async function submit() {
       <p class="note">
         <AppIcon name="shield" :size="16" />
         <span>
-          Перезвоним за {{ site.responseTime }}. Без спама и навязчивых продаж.
           Нажимая кнопку, вы соглашаетесь с <a href="/privacy.html" target="_blank">политикой обработки данных</a>.
         </span>
       </p>
@@ -207,6 +264,17 @@ textarea:focus {
   border-color: var(--danger);
 }
 
+.hint {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+legend small {
+  font-weight: 500;
+  color: var(--dim);
+  margin-left: 6px;
+}
+
 .err,
 .server-err {
   color: var(--danger);
@@ -221,6 +289,9 @@ textarea:focus {
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--line-2);

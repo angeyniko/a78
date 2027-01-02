@@ -56,7 +56,6 @@ onBeforeUnmount(() => {
             :source="leadModal.source"
             :extra="leadModal.extra"
             :submit-label="leadModal.submitLabel || (leadModal.type === 'install' ? 'Оставить заявку' : leadModal.type === 'callback' ? 'Жду звонка' : 'Получить консультацию')"
-            :show-comment="leadModal.showComment"
             :comment-placeholder="leadModal.commentPlaceholder || undefined"
           />
         </div>

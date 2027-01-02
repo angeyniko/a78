@@ -40,6 +40,13 @@ test('leadToBitrix: название, телефон, UTM, метка заявк
   assert.match(f.COMMENTS, /Связь: Telegram/);
   assert.match(f.COMMENTS, /Насосная, 3 насоса/);
   assert.equal(f.OPPORTUNITY, undefined);
+  assert.equal(f.EMAIL, undefined);
+
+  const multi = leadToBitrix({ id: 'y', type: 'consultation', contacts: ['telegram', 'email'], telegram: '@ivan_p', email: 'i@a.by' });
+  assert.equal(multi.PHONE, undefined);
+  assert.deepEqual(multi.EMAIL, [{ VALUE: 'i@a.by', VALUE_TYPE: 'WORK' }]);
+  assert.deepEqual(multi.IM, [{ VALUE: 'ivan_p', VALUE_TYPE: 'TELEGRAM' }]);
+  assert.match(multi.COMMENTS, /Связь: Telegram, e-mail/);
 
   const conf = leadToBitrix({
     id: 'x', type: 'configurator', phone: '+1', contact: 'call',

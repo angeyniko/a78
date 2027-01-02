@@ -95,7 +95,7 @@ export function createSalesBot({
       `Есть вопрос прямо сейчас — напишите его сюда, мы ответим. Или позвоните: ${esc(site.phone)}`,
     ].join('\n'));
     await toManager(
-      `📲 <b>Клиент получил спецификацию в Telegram</b>\n${who(from)} — ${esc(lead.name || '')} ${esc(lead.phone)}\nПакет «${esc(q.packageName)}», ${q.isFrom ? 'от ' : ''}${fmt(q.total)} ${esc(q.currency)}\n\n<i>Ответьте на это сообщение — бот перешлёт ответ клиенту.</i>`,
+      `📲 <b>Клиент получил спецификацию в Telegram</b>\n${who(from)} — ${esc(lead.name || '')} ${esc(lead.phone || lead.email || lead.telegram || '')}\nПакет «${esc(q.packageName)}», ${q.isFrom ? 'от ' : ''}${fmt(q.total)} ${esc(q.currency)}\n\n<i>Ответьте на это сообщение — бот перешлёт ответ клиенту.</i>`,
       chatId,
     );
     log(`бот: спецификация ${number} отправлена в Telegram`);

@@ -1,4 +1,7 @@
-import { isValidPhone, phoneDigits } from '../src/utils/phone.js';
+import { phoneDigits } from '../src/utils/phone.js';
+import { CONTACT_METHODS, contactErrors, normalizeTelegram } from '../src/utils/contact.js';
+
+export { CONTACT_METHODS };
 
 export const LEAD_TYPES = ['consultation', 'install', 'callback', 'quiz', 'configurator', 'industrial'];
 // Задачи промышленной автоматизации (заявки со страницы /prom/).
@@ -8,7 +11,6 @@ export const INDUSTRIAL_TASKS = {
   repair: 'Восстановление неисправной системы',
   service: 'Сервис и сопровождение',
 };
-export const CONTACT_METHODS = ['call', 'telegram', 'whatsapp', 'viber'];
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -46,16 +48,24 @@ export function validateLead(body) {
 
   const errors = {};
   const type = LEAD_TYPES.includes(body.type) ? body.type : 'consultation';
-  const contact = CONTACT_METHODS.includes(body.contact) ? body.contact : 'call';
-  if (!isValidPhone(body.phone)) errors.phone = 'Укажите телефон полностью';
+  // Способов связи может быть несколько; старый формат — одно поле contact.
+  const asked = Array.isArray(body.contacts) ? body.contacts : [body.contact];
+  let contacts = CONTACT_METHODS.filter((m) => asked.includes(m));
+  if (!contacts.length) contacts = ['call'];
+  const phone = str(body.phone, 40);
+  const email = str(body.email, 120);
+  const telegram = str(body.telegram, 80);
+  Object.assign(errors, contactErrors({ contacts, phone, email, telegram }));
   if (body.consent !== true) errors.consent = 'Нужно согласие на обработку данных';
   if (Object.keys(errors).length) return { ok: false, errors };
 
   const lead = {
     type,
     name: str(body.name, 80),
-    phone: '+' + phoneDigits(body.phone),
-    contact,
+    phone: phoneDigits(phone).length > 3 ? '+' + phoneDigits(phone) : '',
+    email: email.toLowerCase(),
+    telegram: normalizeTelegram(telegram),
+    contacts,
     package: str(body.package, 40),
     task: type === 'industrial' && Object.hasOwn(INDUSTRIAL_TASKS, body.task) ? INDUSTRIAL_TASKS[body.task] : '',
     comment: str(body.comment, 1000),

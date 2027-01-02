@@ -2,14 +2,14 @@ import { reactive } from 'vue';
 
 export const leadModal = reactive({
   open: false, type: 'consultation', title: '', subtitle: '', source: '', extra: {},
-  submitLabel: '', showComment: false, commentPlaceholder: '',
+  submitLabel: '', commentPlaceholder: '',
 });
 
 export function openLead({
   type = 'consultation', title = 'Бесплатная консультация', subtitle = '', source = '', extra = {},
-  submitLabel = '', showComment = false, commentPlaceholder = '',
+  submitLabel = '', commentPlaceholder = '',
 } = {}) {
-  Object.assign(leadModal, { open: true, type, title, subtitle, source, extra, submitLabel, showComment, commentPlaceholder });
+  Object.assign(leadModal, { open: true, type, title, subtitle, source, extra, submitLabel, commentPlaceholder });
 }
 
 export function closeLead() {

@@ -178,7 +178,7 @@ const quizPayload = computed(() => ({ quiz: { ...answers, features: [...answers.
               <h3>Куда отправить расчёт?</h3>
               <p class="hint">Инженер свяжется с вами и уточнит детали — смета бесплатна и ни к чему не обязывает.</p>
             </template>
-            <LeadForm type="quiz" :extra="quizPayload" submit-label="Получить расчёт стоимости" source="квиз" @success="finished = true" />
+            <LeadForm type="quiz" :show-comment="false" :extra="quizPayload" submit-label="Получить расчёт стоимости" source="квиз" @success="finished = true" />
           </div>
         </Transition>
 

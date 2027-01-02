@@ -68,6 +68,7 @@ function openTelegram() {
       <div class="form">
         <LeadForm
           type="configurator"
+          :show-comment="false"
           :extra="extra"
           source="конфигуратор"
           submit-label="Получить спецификацию"

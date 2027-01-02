@@ -66,7 +66,27 @@ test('validateLead: ошибки телефона и согласия', () => {
 test('validateLead: неизвестный тип и способ связи заменяются значениями по умолчанию', () => {
   const r = validateLead({ ...good, type: 'hack', contact: 'pigeon' });
   assert.equal(r.lead.type, 'consultation');
-  assert.equal(r.lead.contact, 'call');
+  assert.deepEqual(r.lead.contacts, ['call']);
+});
+
+test('validateLead: несколько способов связи и обязательные поля для каждого', () => {
+  const base = { type: 'consultation', consent: true };
+  // звонок — нужен телефон
+  assert.ok(validateLead({ ...base, contacts: ['call'] }).errors.phone);
+  // e-mail — нужен корректный адрес, телефон не обязателен
+  assert.ok(validateLead({ ...base, contacts: ['email'], email: 'плохой' }).errors.email);
+  const mail = validateLead({ ...base, contacts: ['email'], email: 'Ivan@Example.by' });
+  assert.equal(mail.ok, true);
+  assert.equal(mail.lead.email, 'ivan@example.by');
+  assert.equal(mail.lead.phone, undefined);
+  // Telegram — логин или телефон
+  assert.ok(validateLead({ ...base, contacts: ['telegram'] }).errors.telegram);
+  assert.equal(validateLead({ ...base, contacts: ['telegram'], telegram: 'https://t.me/ivan_petrov' }).lead.telegram, '@ivan_petrov');
+  assert.equal(validateLead({ ...base, contacts: ['telegram'], phone: '+375291234567' }).ok, true);
+  assert.ok(validateLead({ ...base, contacts: ['telegram'], telegram: '@ab' }).errors.telegram);
+  // несколько сразу; неизвестные способы отбрасываются
+  const many = validateLead({ ...base, contacts: ['call', 'email', 'viber'], phone: '+375291234567', email: 'a@b.by' });
+  assert.deepEqual(many.lead.contacts, ['call', 'email']);
 });
 
 test('validateLead: промышленная заявка — задача из списка, у других типов задача не сохраняется', () => {
@@ -155,6 +175,10 @@ test('format: Telegram экранирует HTML, CSV защищён от фор
   const prom = leadToTelegram({ type: 'industrial', phone: '+1', contact: 'call', task: 'Модернизация работающей системы' });
   assert.match(prom, /🏭 <b>Новая заявка: Промышленная автоматизация<\/b>/);
   assert.match(prom, /Задача: Модернизация работающей системы/);
+  const multi = leadToTelegram({ type: 'consultation', name: 'Иван', contacts: ['telegram', 'email'], telegram: '@ivan_p', email: 'i@a.by' });
+  assert.match(multi, /👤 Иван/);
+  assert.match(multi, /<a href="https:\/\/t.me\/ivan_p">@ivan_p<\/a>/);
+  assert.match(multi, /Связь: Telegram, e-mail/);
   const csv = leadsToCsv([{ createdAt: 't', type: 'quiz', phone: '+375', name: '=HYPERLINK("x")' }]);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
 });

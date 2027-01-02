@@ -1,4 +1,4 @@
-import { TYPE_TITLES, CONTACT_TITLES } from './format.js';
+import { TYPE_TITLES, contactsText } from './format.js';
 
 // Битрикс24: каждая заявка с сайта становится лидом в CRM (метод crm.lead.add через входящий вебхук).
 // Заявка уже сохранена в data/leads.jsonl до отправки, так что сбой CRM её не теряет:
@@ -22,7 +22,8 @@ export function normalizeWebhook(url) {
 const direction = (lead) => (lead.type === 'industrial' ? 'Промавтоматика' : 'Умный дом');
 
 function comments(lead) {
-  const lines = [`Направление: ${direction(lead)}`, `Связь: ${CONTACT_TITLES[lead.contact] || lead.contact}`];
+  const lines = [`Направление: ${direction(lead)}`, `Связь: ${contactsText(lead)}`];
+  if (lead.telegram) lines.push(`Telegram: ${lead.telegram}`);
   if (lead.task) lines.push(`Задача: ${lead.task}`);
   if (lead.quiz) {
     const q = lead.quiz;
@@ -48,7 +49,9 @@ export function leadToBitrix(lead, { assignedById } = {}) {
   const fields = {
     TITLE: `${direction(lead)}: ${TYPE_TITLES[lead.type] || lead.type}${lead.task ? ` — ${lead.task}` : ''}`,
     NAME: lead.name || undefined,
-    PHONE: [{ VALUE: lead.phone, VALUE_TYPE: 'WORK' }],
+    PHONE: lead.phone ? [{ VALUE: lead.phone, VALUE_TYPE: 'WORK' }] : undefined,
+    EMAIL: lead.email ? [{ VALUE: lead.email, VALUE_TYPE: 'WORK' }] : undefined,
+    IM: lead.telegram ? [{ VALUE: lead.telegram.replace(/^@/, ''), VALUE_TYPE: 'TELEGRAM' }] : undefined,
     SOURCE_ID: 'WEB',
     SOURCE_DESCRIPTION: lead.page || undefined,
     COMMENTS: comments(lead),
