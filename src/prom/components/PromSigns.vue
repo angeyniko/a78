@@ -104,12 +104,12 @@ const items = [
   place-items: center;
   margin-bottom: 22px;
   color: var(--accent);
-  background: rgba(255, 181, 71, 0.14);
-  transition: background 0.25s;
+  border: 1px solid rgba(255, 181, 71, 0.4);
+  transition: border-color 0.25s;
 }
 
 .item:hover .item__icon {
-  background: rgba(255, 181, 71, 0.22);
+  border-color: rgba(255, 181, 71, 0.7);
 }
 
 .duo {

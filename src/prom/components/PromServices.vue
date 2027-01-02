@@ -67,7 +67,7 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
       <div class="grid">
         <article v-for="(s, i) in services" :key="s.task" v-reveal="i * 90" class="srv" :class="{ 'srv--featured': s.featured }">
           <div class="srv__head">
-            <span class="srv__icon"><AppIcon :name="s.icon" :size="30" /></span>
+            <span class="srv__icon"><AppIcon :name="s.icon" :size="30" duo /></span>
             <span class="srv__tag">{{ s.tag }}</span>
           </div>
           <h3>{{ s.title }}</h3>
@@ -128,13 +128,13 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
   border-radius: 20px;
   display: grid;
   place-items: center;
-  background: rgba(255, 181, 71, 0.14);
+  border: 1px solid rgba(255, 181, 71, 0.4);
   color: var(--accent);
-  transition: background 0.25s;
+  transition: border-color 0.25s;
 }
 
 .srv:hover .srv__icon {
-  background: rgba(255, 181, 71, 0.22);
+  border-color: rgba(255, 181, 71, 0.7);
 }
 
 .srv__tag {
