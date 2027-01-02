@@ -67,7 +67,7 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
       <div class="grid">
         <article v-for="(s, i) in services" :key="s.task" v-reveal="i * 90" class="srv" :class="{ 'srv--featured': s.featured }">
           <div class="srv__head">
-            <span class="srv__icon"><AppIcon :name="s.icon" :size="30" duo /></span>
+            <span class="srv__icon"><AppIcon :name="s.icon" :size="30" /></span>
             <span class="srv__tag">{{ s.tag }}</span>
           </div>
           <h3>{{ s.title }}</h3>

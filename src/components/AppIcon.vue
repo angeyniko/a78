@@ -57,16 +57,8 @@ const PATHS = {
   gauge: 'M12 14l4-5M3.3 17a9 9 0 1 1 17.4 0M12 14h.01',
 };
 
-// Светлая заливка внутри иконки (режим duo): контур + мягкий фон того же цвета.
-const FILLS = {
-  cabinet: 'M5 3h14v18H5z',
-  refresh: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
-  tool: 'M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l8-8z',
-};
-
 defineProps({
   name: { type: String, required: true },
-  duo: { type: Boolean, default: false },
   size: { type: [Number, String], default: 24 },
   stroke: { type: [Number, String], default: 1.8 },
 });
@@ -84,7 +76,6 @@ defineProps({
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path v-if="duo && FILLS[name]" :d="FILLS[name]" fill="currentColor" stroke="none" opacity="0.18" />
     <path :d="PATHS[name] || ''" />
   </svg>
 </template>

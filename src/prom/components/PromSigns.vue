@@ -1,20 +1,16 @@
 <script setup>
-// Двухцветные иконки проблем: мягкая заливка + контур.
+// Иконки проблем (контур).
 const ICONS = {
   plc: {
-    fill: 'M4 6h16v12H4z',
     stroke: 'M4 6h16v12H4zM7 6V3.5M10 6V3.5M14 6V3.5M17 6V3.5M7 18v2.5M10 18v2.5M14 18v2.5M17 18v2.5M11 9h6v4h-6zM7.5 9.5h.01M7.5 12.5h.01M7 15.5h10',
   },
   doc: {
-    fill: 'M6 3h8l4 4v14H6z',
     stroke: 'M6 3h8l4 4v14H6zM14 3v4h4M10 11.5a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2v.5M12 17.5h.01',
   },
   alarm: {
-    fill: 'M12 3.5 2.5 20h19z',
     stroke: 'M12 3.5 2.5 20h19zM12 10v4.5M12 17.2h.01M4.5 4.5l1.6 1.6M19.5 4.5l-1.6 1.6M12 1v.01',
   },
   gauge: {
-    fill: 'M3 17a9 9 0 0 1 18 0z',
     stroke: 'M3 17a9 9 0 0 1 18 0M3 17h18M12 8v1.8M7.2 10.2l1.3 1.3M16.8 10.2l-1.3 1.3M5 14h1.6M17.4 14H19M12 17l-3.2-4.2M13.2 17a1.2 1.2 0 1 1-2.4 0',
   },
 };
@@ -57,7 +53,6 @@ const items = [
           <div class="item__icon">
             <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path class="duo" :d="ICONS[it.icon].fill" />
               <path :d="ICONS[it.icon].stroke" />
             </svg>
           </div>
@@ -110,12 +105,6 @@ const items = [
 
 .item:hover .item__icon {
   border-color: rgba(255, 181, 71, 0.7);
-}
-
-.duo {
-  fill: currentColor;
-  stroke: none;
-  opacity: 0.18;
 }
 
 .item__pain {
