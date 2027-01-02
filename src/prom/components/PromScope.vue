@@ -63,12 +63,13 @@ const stack = [
   display: flex;
   gap: 18px;
   padding: 26px 24px;
-  transition: transform 0.25s, border-color 0.25s;
+  transition: transform 0.25s, border-color 0.25s, background-color 0.25s;
 }
 
 .obj:hover {
   transform: translateY(-4px);
   border-color: rgba(255, 181, 71, 0.35);
+  background-color: var(--hover-tint);
 }
 
 .obj__icon {

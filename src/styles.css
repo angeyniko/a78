@@ -61,6 +61,8 @@
 }
 
 :root {
+  /* Лёгкая оранжевая заливка карточек при наведении */
+  --hover-tint: color-mix(in srgb, var(--surface) 93%, var(--accent));
   --accent-grad: linear-gradient(135deg, #ffc966 0%, #ff8a3d 100%);
   --on-accent: #1a1206;
   --radius: 20px;

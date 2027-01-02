@@ -75,7 +75,7 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
           <ul>
             <li v-for="it in s.items" :key="it"><AppIcon name="check" :size="18" :stroke="2.6" />{{ it }}</li>
           </ul>
-          <button class="btn btn--block" :class="s.featured ? 'btn--primary' : 'btn--ghost'" @click="ask(s)">
+          <button class="btn btn--block btn--ghost"  @click="ask(s)">
             {{ s.cta }}
             <AppIcon name="arrow" :size="20" :stroke="2.2" />
           </button>
@@ -100,12 +100,13 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
   border-radius: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
-  transition: transform 0.25s, border-color 0.25s;
+  transition: transform 0.25s, border-color 0.25s, background 0.25s;
 }
 
 .srv:hover {
   transform: translateY(-4px);
   border-color: rgba(255, 181, 71, 0.35);
+  background: var(--hover-tint);
 }
 
 .srv--featured {

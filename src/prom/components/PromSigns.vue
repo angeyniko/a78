@@ -82,12 +82,13 @@ const items = [
   padding: 28px 24px;
   display: flex;
   flex-direction: column;
-  transition: transform 0.25s, border-color 0.25s;
+  transition: transform 0.25s, border-color 0.25s, background-color 0.25s;
 }
 
 .item:hover {
   transform: translateY(-4px);
   border-color: rgba(255, 181, 71, 0.35);
+  background-color: var(--hover-tint);
 }
 
 .item__icon {

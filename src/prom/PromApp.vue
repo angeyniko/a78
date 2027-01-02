@@ -82,12 +82,13 @@ const exitLead = promLead('', {
     <PromScope />
     <StepsSection
       :steps="steps"
+      tint
       title="От заявки до работающей системы"
       lead="Ведём проект целиком: одна команда отвечает за проект, сборку, программу и запуск."
       cta-label="Заказать обследование объекта"
       :cta-lead="stepsLead"
     />
-    <FaqSection :items="faq" lead="Не нашли ответ? Инженер проконсультирует бесплатно." :ask-lead="faqLead" />
+    <FaqSection tint :items="faq" lead="Не нашли ответ? Инженер проконсультирует бесплатно." :ask-lead="faqLead" />
     <FinalCta
       title="Расскажите о&nbsp;задаче — предложим решение и&nbsp;смету"
       lead="Свяжемся с вами, зададим вопросы по оборудованию и предложим, как решить задачу быстрее и дешевле."
