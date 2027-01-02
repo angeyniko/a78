@@ -15,7 +15,7 @@ import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 export const PARTS = [
   { id: 'system', name: 'Стоимость системы', hint: 'Подключение и настройка устройств, функции' },
   { id: 'devices', name: 'Стоимость устройств', hint: 'Датчики, выключатели, камеры и другие устройства' },
-  { id: 'equipment', name: 'Стоимость оборудования', hint: 'Общее управление: ПК, ИБП, Zigbee, накопитель' },
+  { id: 'equipment', name: 'Стоимость оборудования', hint: 'Общее управление: ПК, ИБП, Zigbee' },
 ];
 
 /** Рекомендуемое оборудование уровня пакета. */
