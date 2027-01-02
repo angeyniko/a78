@@ -100,19 +100,23 @@ const ask = (s) => openLead(promLead(s.task, { title: s.title, source: `услу
   border-radius: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
-  transition: transform 0.25s, border-color 0.25s, background 0.25s;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
 }
 
 .srv:hover {
   transform: translateY(-4px);
-  border-color: rgba(255, 181, 71, 0.35);
-  background: var(--hover-tint);
+  border-color: var(--hover-line);
+  box-shadow: var(--hover-ring);
 }
 
 .srv--featured {
   background: var(--card-grad);
   border-color: rgba(255, 181, 71, 0.45);
   box-shadow: var(--shadow);
+}
+
+.srv--featured:hover {
+  box-shadow: var(--shadow), var(--hover-ring);
 }
 
 .srv__head {

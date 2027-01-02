@@ -29,8 +29,8 @@ const props = defineProps({
       },
     ],
   },
-  // Лёгкая оранжевая заливка вопросов при наведении (страница промавтоматики)
-  tint: { type: Boolean, default: false },
+  // Оранжевая обводка вопросов при наведении (страница промавтоматики)
+  hoverOutline: { type: Boolean, default: false },
   lead: { type: String, default: 'Не нашли ответ? Инженер проконсультирует бесплатно.' },
   askLead: {
     type: Object,
@@ -53,7 +53,7 @@ const ask = () => openLead(props.askLead);
         </button>
       </div>
 
-      <div v-reveal="100" class="list" :class="{ tint }">
+      <div v-reveal="100" class="list" :class="{ 'hover-outline': hoverOutline }">
         <div v-for="(f, i) in items" :key="f.q" class="item" :class="{ open: open === i }">
           <h3>
             <button :id="`faq-q-${i}`" :aria-expanded="open === i" :aria-controls="`faq-a-${i}`" @click="open = open === i ? -1 : i">
@@ -96,11 +96,12 @@ const ask = () => openLead(props.askLead);
   border-radius: 18px;
   background: var(--surface);
   border: 1px solid var(--line);
-  transition: border-color 0.2s, background-color 0.25s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.tint .item:hover {
-  background-color: var(--hover-tint);
+.hover-outline .item:hover {
+  border-color: var(--hover-line);
+  box-shadow: var(--hover-ring);
 }
 
 .item.open {

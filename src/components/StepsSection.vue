@@ -14,8 +14,8 @@ const props = defineProps({
   },
   title: { type: String, default: 'От заявки до умного дома — 4 шага' },
   lead: { type: String, default: 'Вы не разбираетесь в протоколах и контроллерах — это наша работа.' },
-  // Лёгкая оранжевая заливка карточек при наведении (страница промавтоматики)
-  tint: { type: Boolean, default: false },
+  // Оранжевая обводка карточек при наведении (страница промавтоматики)
+  hoverOutline: { type: Boolean, default: false },
   ctaLabel: { type: String, default: 'Оставить заявку на установку' },
   ctaLead: {
     type: Object,
@@ -35,7 +35,7 @@ const install = () => openLead(props.ctaLead);
         <p class="lead">{{ lead }}</p>
       </div>
 
-      <div class="steps" :class="{ tint, 'steps--3': steps.length % 3 === 0 && steps.length % 4 !== 0 }">
+      <div class="steps" :class="{ 'hover-outline': hoverOutline, 'steps--3': steps.length % 3 === 0 && steps.length % 4 !== 0 }">
         <div v-for="(s, i) in steps" :key="s.title" v-reveal="i * 90" class="step">
           <div class="step__num">{{ String(i + 1).padStart(2, '0') }}</div>
           <div class="step__icon"><AppIcon :name="s.icon" :size="26" /></div>
@@ -70,13 +70,13 @@ const install = () => openLead(props.ctaLead);
   border: 1px solid var(--line);
 }
 
-.tint .step {
-  transition: background-color 0.25s, border-color 0.25s;
+.hover-outline .step {
+  transition: border-color 0.25s, box-shadow 0.25s;
 }
 
-.tint .step:hover {
-  background-color: var(--hover-tint);
-  border-color: rgba(255, 181, 71, 0.35);
+.hover-outline .step:hover {
+  border-color: var(--hover-line);
+  box-shadow: var(--hover-ring);
 }
 
 .step:not(:last-child)::after {
