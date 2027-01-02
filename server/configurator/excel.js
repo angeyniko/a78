@@ -59,6 +59,7 @@ export async function catalogToXlsx(catalog) {
     '• Да/нет: «да» или пусто. Списки (пакеты, «требует») — через запятую. Преимущества пакета — каждое с новой строки в ячейке (Alt+Enter).',
     '• «Условная цена» = «да» — цена ещё не проверена; уберите отметку после ввода реальной цены.',
     '• Лимит пустой — устройства группы в пакете недоступны. У пакета «без ограничений» лимитов нет.',
+    '• «Парное устройство» — id второго устройства пары (указывается у обоих). Пара выбирается вместе; платит выбранное первым, второе — 0.',
     '• Цены — в базовой валюте (лист «Валюта»). Дробная часть — через запятую или точку.',
     '',
     'Загрузка: страница /admin/ → «Загрузить Excel» или npm run catalog:import <файл.xlsx>.',
@@ -134,10 +135,11 @@ export async function catalogToXlsx(catalog) {
     { key: 'price', header: 'Цена устройства', width: 13, money: true },
     { key: 'setup', header: 'Настройка (в стоимость системы)', width: 15, money: true },
     { key: 'todo', header: 'Условная цена (да/нет)', width: 11 },
+    { key: 'linked', header: 'Парное устройство (id)', width: 16 },
     { key: 'benefit', header: 'Описание для посетителя', width: 70, wrap: true },
   ], catalog.devices.map((d) => ({
     id: d.id, name: d.name, group: d.group, step: d.step, icon: d.icon || '',
-    price: d.price, setup: d.setup, todo: yes(d.todo), benefit: d.benefit || '',
+    price: d.price, setup: d.setup, todo: yes(d.todo), linked: d.linked || '', benefit: d.benefit || '',
   })));
 
   sheet(wb, 'Функции', [
@@ -331,7 +333,8 @@ export async function xlsxToCatalog(buffer, { base = {} } = {}) {
     { key: 'id', header: 'id' }, { key: 'name', header: 'Название' }, { key: 'group', header: 'Группа (id)' },
     { key: 'step', header: 'Раздел (id)' }, { key: 'icon', header: 'Иконка', optional: true },
     { key: 'price', header: 'Цена устройства' }, { key: 'setup', header: 'Настройка (в стоимость системы)' },
-    { key: 'todo', header: 'Условная цена (да/нет)', optional: true }, { key: 'benefit', header: 'Описание для посетителя', optional: true },
+    { key: 'todo', header: 'Условная цена (да/нет)', optional: true }, { key: 'linked', header: 'Парное устройство (id)', optional: true },
+    { key: 'benefit', header: 'Описание для посетителя', optional: true },
   ], errors);
   for (const { row, values } of dv.rows || []) {
     const where = `Устройства, строка ${row}`;
@@ -342,6 +345,7 @@ export async function xlsxToCatalog(buffer, { base = {} } = {}) {
     };
     for (const k of ['icon', 'benefit']) if (d[k] === undefined) delete d[k];
     if (bool(values.todo)) d.todo = true;
+    if (text(values.linked)) d.linked = text(values.linked);
     devices.push(d);
   }
 

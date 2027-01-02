@@ -51,6 +51,12 @@ export function validateCatalog(c) {
     if (!isNum(d.price)) err(`устройство ${d.id}: нет цены устройства (price)`);
     if (!isNum(d.setup)) err(`устройство ${d.id}: нет цены подключения и настройки (setup)`);
   }
+  for (const d of c.devices || []) {
+    if (d.linked == null) continue;
+    const t = (c.devices || []).find((x) => x.id === d.linked);
+    if (!t || d.linked === d.id) err(`устройство ${d.id}: парное устройство «${d.linked}» не найдено`);
+    else if (t.linked !== d.id) err(`устройство ${d.id}: пара с ${t.id} должна быть взаимной (у ${t.id} укажите ${d.id})`);
+  }
   const fnIds = new Set();
   for (const f of c.functions || []) {
     if (!f.id || fnIds.has(f.id)) err(`функция: пустой или повторяющийся id «${f.id}»`);

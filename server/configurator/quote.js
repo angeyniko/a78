@@ -1,5 +1,5 @@
 import {
-  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, getPackage, sortedPackages,
+  normalizeConfig, effectivePackage, violations, minimalPackage, activeFunctions, getPackage, sortedPackages, isFree,
 } from '../../src/configurator/rules.js';
 import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 
@@ -9,6 +9,7 @@ import { round2, convert, CURRENCIES } from '../../src/configurator/money.js';
 //  • устройства — цена самих устройств (price × кол-во);
 //  • оборудование — общее управление по уровню пакета (equipment[уровень]);
 //    считается, когда выбран пакет или хотя бы одно устройство.
+// Второе устройство пары (config.linked) — бесплатно: 0 и в устройствах, и в настройке.
 // Пока ничего не выбрано — всё 0.
 export const PARTS = [
   { id: 'system', name: 'Стоимость системы', hint: 'Подключение и настройка устройств, функции' },
@@ -49,7 +50,8 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
       id: 'setup', part: 'system', name: 'Подключение и настройка устройств',
       lines: selected.map((d) => {
         const qty = config.devices[d.id];
-        return { id: d.id, name: d.name, qty, price: d.setup, total: round2(qty * d.setup) };
+        const price = isFree(config, d.id) ? 0 : d.setup;
+        return { id: d.id, name: d.name, qty, price, total: round2(qty * price), ...(isFree(config, d.id) ? { free: true } : {}) };
       }),
     });
   }
@@ -67,7 +69,8 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
       .filter((d) => d.step === step.id)
       .map((d) => {
         const qty = config.devices[d.id];
-        return { id: d.id, name: d.name, qty, price: d.price, total: round2(qty * d.price) };
+        const price = isFree(config, d.id) ? 0 : d.price;
+        return { id: d.id, name: d.name, qty, price, total: round2(qty * price), ...(isFree(config, d.id) ? { free: true } : {}) };
       });
     if (lines.length) sections.push({ id: step.id, part: 'devices', name: step.title, lines });
   }
@@ -123,8 +126,8 @@ export function computeQuote(catalog, rawConfig, { withCheaper = true } = {}) {
 }
 
 /**
- * Расчёт для браузера: итоги частей и разделов. Цены по строкам — только у оборудования
- * (его состав и цены посетитель и так видит в карточке пакета).
+ * Расчёт для браузера: итоги частей и разделов. По строкам: у оборудования — цена,
+ * у устройств — сумма строки (количество × цена). Цены настройки и функций по строкам не передаются.
  */
 export function publicQuote(q) {
   return {
@@ -136,7 +139,9 @@ export function publicQuote(q) {
       total: s.total,
       items: s.lines.map((l) => ({
         id: l.id, name: l.name, qty: l.qty, onRequest: !!l.onRequest,
+        ...(l.free ? { free: true } : {}),
         ...(s.part === 'equipment' ? { price: l.price } : {}),
+        ...(s.part === 'devices' ? { total: l.total } : {}),
       })),
     })),
   };
@@ -155,7 +160,7 @@ export function publicCatalog(catalog) {
     parts: PARTS,
     groups: catalog.groups.map((g) => ({ id: g.id, name: g.name, limits: g.limits || {} })),
     steps: catalog.steps,
-    devices: catalog.devices.map((d) => ({ id: d.id, group: d.group, step: d.step, icon: d.icon, name: d.name, benefit: d.benefit })),
+    devices: catalog.devices.map((d) => ({ id: d.id, group: d.group, step: d.step, icon: d.icon, name: d.name, benefit: d.benefit, ...(d.linked ? { linked: d.linked } : {}) })),
     functions: catalog.functions.map((f) => ({ id: f.id, name: f.name, description: f.description, packages: f.packages, requires: f.requires || [] })),
     quizPresets: catalog.quizPresets || {},
   };

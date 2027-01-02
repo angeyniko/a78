@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   normalizeConfig, limitOf, violations, minimalPackage, effectivePackage, clampToPackage, setDeviceQty,
-  activeFunctions, configFromQuiz, minPackageForFunction,
+  activeFunctions, configFromQuiz, minPackageForFunction, groupCounts,
 } from '../src/configurator/rules.js';
 import { validateCatalog, createCatalogStore } from '../server/configurator/catalog.js';
 import { computeQuote, publicQuote, publicCatalog, equipmentTotal } from '../server/configurator/quote.js';
@@ -184,6 +184,50 @@ test('публичные данные не содержат цен позици�
     const priced = s.items.some((i) => 'price' in i);
     assert.equal(priced, s.part === 'equipment', `цены строк только у оборудования (${s.id})`);
   }
+});
+
+test('парные устройства: выбираются вместе, платит выбранное первым', () => {
+  let c = cfg({});
+  c = setDeviceQty(catalog, c, 'sensor_humidity', 2).config;
+  assert.deepEqual(c.devices, { sensor_humidity: 2, sensor_temp: 2 });
+  assert.deepEqual(c.linked, { sensor_temp: 'sensor_humidity' });
+  c = setDeviceQty(catalog, c, 'sensor_temp', 3).config;
+  assert.deepEqual(c.devices, { sensor_humidity: 3, sensor_temp: 3 });
+  assert.deepEqual(c.linked, { sensor_temp: 'sensor_humidity' }, 'кто платит — не меняется');
+  assert.equal(groupCounts(catalog, c).sensors, 3, 'бесплатное второе не занимает лимит');
+
+  const q = computeQuote(catalog, c);
+  const hum = catalog.devices.find((d) => d.id === 'sensor_humidity');
+  const lines = q.sections.filter((s) => s.part === 'devices').flatMap((s) => s.lines);
+  assert.equal(lines.find((l) => l.id === 'sensor_humidity').total, 3 * hum.price);
+  assert.deepEqual(lines.find((l) => l.id === 'sensor_temp'), { id: 'sensor_temp', name: 'Датчик температуры', qty: 3, price: 0, total: 0, free: true });
+  assert.equal(q.sections.find((s) => s.id === 'setup').lines.find((l) => l.id === 'sensor_temp').total, 0);
+
+  c = setDeviceQty(catalog, c, 'sensor_temp', 0).config;
+  assert.deepEqual(c.devices, {});
+  assert.deepEqual(c.linked, {});
+});
+
+test('парные устройства: нормализация и пресеты квиза', () => {
+  const a = cfg({ devices: { sensor_temp: 2, sensor_humidity: 5 } });
+  assert.deepEqual(a.devices, { sensor_temp: 2, sensor_humidity: 2 }, 'без разметки платит первое по каталогу');
+  assert.deepEqual(a.linked, { sensor_humidity: 'sensor_temp' });
+  const b = cfg({ devices: { sensor_temp: 2, sensor_humidity: 2 }, linked: { sensor_temp: 'sensor_humidity' } });
+  assert.deepEqual(b.linked, { sensor_temp: 'sensor_humidity' });
+  assert.deepEqual(cfg({ linked: { sensor_temp: 'sensor_humidity' } }).linked, {});
+  const quiz = configFromQuiz(catalog, ['Отопление и климат']);
+  assert.equal(quiz.devices.sensor_humidity, quiz.devices.sensor_temp);
+  const bad = structuredClone(catalog);
+  bad.devices.find((d) => d.id === 'sensor_humidity').linked = 'lock';
+  assert.match(validateCatalog(bad).join('\n'), /должна быть взаимной/);
+});
+
+test('публичный расчёт: у устройств — сумма строки', () => {
+  const pq = publicQuote(computeQuote(catalog, { devices: { sensor_door: 2 } }));
+  const dev = catalog.devices.find((d) => d.id === 'sensor_door');
+  const item = pq.sections.find((s) => s.part === 'devices').items[0];
+  assert.equal(item.total, 2 * dev.price);
+  assert.ok(pq.sections.filter((s) => s.part === 'system').every((s) => s.items.every((i) => i.total === undefined && i.price === undefined)));
 });
 
 test('квиз → конфигурация по пресетам', () => {

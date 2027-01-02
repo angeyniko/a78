@@ -2,16 +2,29 @@
 import { ref, computed } from 'vue';
 import AppIcon from '../../components/AppIcon.vue';
 import { state, currentPackage, counts, limit, choosePackage, goStep, steps, resetConfig } from '../store.js';
-import { formatMoney, CURRENCIES } from '../money.js';
+import { formatMoney, convert, CURRENCIES } from '../money.js';
 
 const open = ref(false); // раскрытая панель на телефоне
 const q = computed(() => state.quote);
 const base = computed(() => state.catalog.currency.base);
-const shownTotal = computed(() => {
+// Крупная сумма: по нажатию на подпись — по кругу система → устройства → оборудование → итого.
+const VIEWS = ['system', 'devices', 'equipment', 'total'];
+const view = ref('system');
+const nextView = () => { view.value = VIEWS[(VIEWS.indexOf(view.value) + 1) % VIEWS.length]; };
+const shown = computed(() => {
   if (!q.value) return null;
-  const v = q.value.totals[state.currency];
-  return v == null ? formatMoney(q.value.total, base.value) : formatMoney(v, state.currency);
+  const part = q.value.parts.find((p) => p.id === view.value);
+  const from = q.value.isFrom && (view.value === 'total' || view.value === 'system');
+  return {
+    label: (part ? part.name : 'Итого') + (from ? ', от' : ''),
+    value: part ? part.total : q.value.total,
+  };
 });
+const money = (v) => {
+  const c = convert(v, state.currency, state.catalog.currency);
+  return c == null ? formatMoney(v, base.value) : formatMoney(c, state.currency);
+};
+const shownTotal = computed(() => (shown.value ? money(shown.value.value) : null));
 const usedGroups = computed(() => state.catalog.groups.filter((g) => counts.value[g.id] > 0 || (limit(g.id) > 0 && limit(g.id) !== Infinity)));
 const pct = (g) => {
   const l = limit(g.id);
@@ -36,7 +49,7 @@ function reset() {
     <div class="bar">
       <button class="bar__toggle" :aria-expanded="open" @click="open = !open">
         <span>
-          <small>{{ currentPackage.name }} · {{ q?.isFrom ? 'от ' : '' }}итого</small>
+          <small>{{ currentPackage.name }} · {{ shown ? shown.label.toLowerCase() : 'итого' }}</small>
           <b :class="{ busy: state.quoting }">{{ shownTotal || '—' }}</b>
         </span>
         <AppIcon :name="open ? 'close' : 'layers'" :size="20" />
@@ -76,13 +89,16 @@ function reset() {
 
       <div class="total">
         <div class="total__row">
-          <span>Итого{{ q?.isFrom ? ', от' : '' }}</span>
+          <button class="view" type="button" title="Переключить: система → устройства → оборудование → итого" @click="nextView">
+            {{ shown ? shown.label : 'Стоимость системы' }}
+            <AppIcon name="refresh" :size="15" :stroke="2.2" />
+          </button>
           <select v-model="state.currency" aria-label="Валюта">
             <option v-for="c in CURRENCIES" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
-        <b :class="{ busy: state.quoting }">{{ shownTotal || '—' }}</b>
-        <small v-if="state.currency !== base && q">{{ formatMoney(q.total, base) }} · курс на {{ new Date(state.catalog.currency.ratesDate).toLocaleDateString('ru-RU') }}</small>
+        <b :class="{ busy: state.quoting }" aria-live="polite">{{ shownTotal || '—' }}</b>
+        <small v-if="state.currency !== base && q">{{ formatMoney(shown.value, base) }} · курс на {{ new Date(state.catalog.currency.ratesDate).toLocaleDateString('ru-RU') }}</small>
         <small>Предварительный расчёт</small>
         <small v-if="state.quoteError" class="err">{{ state.quoteError }}</small>
       </div>
@@ -382,5 +398,32 @@ select {
     padding: 0 12px;
     font-size: 14px;
   }
+}
+.view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view svg {
+  color: var(--accent);
+  flex: none;
+  transition: transform 0.3s ease;
+}
+
+.view:hover svg {
+  transform: rotate(90deg);
+}
+
+.view:hover {
+  color: var(--accent);
 }
 </style>

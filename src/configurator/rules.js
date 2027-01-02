@@ -5,7 +5,12 @@
 // { package: 'optima' | null,      // null — пакет не выбран, подбирается автоматически
 //   devices: { lock: 1, ... },      // количество устройств
 //   disabledFunctions: ['tg_control'], // функции пакета, которые посетитель отключил
-//   custom: ['Сауна: контроль температуры'] } // свои пожелания (только в пакете без ограничений)
+//   custom: ['Сауна: контроль температуры'], // свои пожелания (только в пакете без ограничений)
+//   linked: { sensor_humidity: 'sensor_temp' } } // парные устройства: второе из пары → первое (второе бесплатно)
+//
+// Парные устройства (поле linked в каталоге, например датчики температуры и влажности) выбираются
+// вместе и в одинаковом количестве. Платит то, которое посетитель выбрал первым; второе — бесплатно
+// и не занимает места в лимите пакета.
 
 export const MAX_QTY = 999;
 export const MAX_CUSTOM = 20;
@@ -36,15 +41,57 @@ export function limitOf(catalog, pkgId, groupId) {
   return Number.isFinite(v) ? v : 0;
 }
 
+/** Парное устройство (или null). */
+export function twinOf(catalog, deviceId) {
+  const id = getDevice(catalog, deviceId)?.linked;
+  return id && id !== deviceId ? getDevice(catalog, id) : null;
+}
+
+/** Бесплатное ли устройство: второе в паре. */
+export function isFree(config, deviceId) {
+  return !!config.linked?.[deviceId];
+}
+
 export function groupCounts(catalog, config) {
   const counts = {};
   for (const g of catalog.groups) counts[g.id] = 0;
-  for (const d of catalog.devices) counts[d.group] += config.devices[d.id] || 0;
+  for (const d of catalog.devices) if (!isFree(config, d.id)) counts[d.group] += config.devices[d.id] || 0;
   return counts;
 }
 
 export function emptyConfig() {
-  return { package: null, devices: {}, disabledFunctions: [], custom: [] };
+  return { package: null, devices: {}, disabledFunctions: [], custom: [], linked: {} };
+}
+
+/**
+ * Выравнивает пары: второе устройство — в том же количестве, что и первое (платное).
+ * prev — прежняя разметка пар { второе: первое }, чтобы не менять, кто платит.
+ */
+function syncLinked(catalog, devices, prev = {}) {
+  const linked = {};
+  const seen = new Set();
+  for (const d of catalog.devices) {
+    const t = twinOf(catalog, d.id);
+    if (!t || seen.has(d.id)) continue;
+    seen.add(d.id);
+    seen.add(t.id);
+    const qa = devices[d.id] || 0;
+    const qb = devices[t.id] || 0;
+    let lead = null;
+    if (prev[t.id] === d.id && qa) lead = d;
+    else if (prev[d.id] === t.id && qb) lead = t;
+    else if (qa) lead = d;
+    else if (qb) lead = t;
+    if (!lead) {
+      delete devices[d.id];
+      delete devices[t.id];
+      continue;
+    }
+    const twin = lead === d ? t : d;
+    devices[twin.id] = devices[lead.id];
+    linked[twin.id] = lead.id;
+  }
+  return linked;
 }
 
 /** Приводит произвольные данные (из браузера, localStorage, запроса) к корректной конфигурации. */
@@ -69,6 +116,7 @@ export function normalizeConfig(catalog, raw) {
       .filter(Boolean)
       .slice(0, MAX_CUSTOM);
   }
+  cfg.linked = syncLinked(catalog, cfg.devices, raw.linked && typeof raw.linked === 'object' ? raw.linked : {});
   return cfg;
 }
 
@@ -138,11 +186,11 @@ export function effectivePackage(catalog, config) {
  * Возвращает новую конфигурацию и список изменений для окна подтверждения.
  */
 export function clampToPackage(catalog, config, pkgId) {
-  const next = { ...config, package: pkgId, devices: { ...config.devices }, custom: [...config.custom] };
+  const next = { ...config, package: pkgId, devices: { ...config.devices }, custom: [...config.custom], linked: { ...config.linked } };
   const changes = [];
   for (const g of catalog.groups) {
     const limit = limitOf(catalog, pkgId, g.id);
-    const devs = catalog.devices.filter((d) => d.group === g.id);
+    const devs = catalog.devices.filter((d) => d.group === g.id && !isFree(config, d.id));
     let total = devs.reduce((s, d) => s + (next.devices[d.id] || 0), 0);
     for (let i = devs.length - 1; i >= 0 && total > limit; i--) {
       const d = devs[i];
@@ -155,6 +203,18 @@ export function clampToPackage(catalog, config, pkgId) {
       total -= cut;
       changes.push({ deviceId: d.id, name: d.name, from: have, to: left });
     }
+  }
+  // вторые устройства пар — вслед за первыми
+  for (const [twinId, leadId] of Object.entries(config.linked || {})) {
+    const have = config.devices[twinId] || 0;
+    const left = next.devices[leadId] || 0;
+    if (left === have) continue;
+    if (left) next.devices[twinId] = left;
+    else {
+      delete next.devices[twinId];
+      delete next.linked[twinId];
+    }
+    changes.push({ deviceId: twinId, name: getDevice(catalog, twinId)?.name, from: have, to: left });
   }
   const pkg = getPackage(catalog, pkgId);
   const customRemoved = pkg?.unlimited ? 0 : next.custom.length;
@@ -175,9 +235,24 @@ export function clampToPackage(catalog, config, pkgId) {
  */
 export function setDeviceQty(catalog, config, deviceId, qty) {
   const n = Math.max(0, Math.min(MAX_QTY, Math.floor(Number(qty)) || 0));
-  const next = { ...config, devices: { ...config.devices } };
+  const next = { ...config, devices: { ...config.devices }, linked: { ...config.linked } };
+  const twin = twinOf(catalog, deviceId);
   if (n) next.devices[deviceId] = n;
   else delete next.devices[deviceId];
+  if (twin) {
+    // пара: второе устройство — в том же количестве; платит выбранное первым
+    if (n) {
+      next.devices[twin.id] = n;
+      if (!config.devices[deviceId] && !config.devices[twin.id]) {
+        delete next.linked[deviceId];
+        next.linked[twin.id] = deviceId;
+      }
+    } else {
+      delete next.devices[twin.id];
+      delete next.linked[deviceId];
+      delete next.linked[twin.id];
+    }
+  }
   if (!config.package) return { config: next };
   const v = violations(catalog, next, config.package);
   if (!v.length) return { config: next };

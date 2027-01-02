@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import AppIcon from '../../components/AppIcon.vue';
 import { state, counts, limit, currentPackage, changeQty, minPackageForGroup } from '../store.js';
-import { getGroup } from '../rules.js';
+import { getGroup, twinOf, isFree } from '../rules.js';
 
 const props = defineProps({ step: { type: Object, required: true } });
 
@@ -12,6 +12,14 @@ const groupsHere = computed(() => [...new Set(devices.value.map((d) => d.group))
 const qty = (id) => state.config.devices[id] || 0;
 const lim = (groupId) => limit(groupId);
 const lockedIn = (d) => lim(d.group) === 0 && qty(d.id) === 0;
+const twin = (d) => twinOf(state.catalog, d.id);
+function pairNote(d) {
+  const t = twin(d);
+  if (!t) return '';
+  if (isFree(state.config, d.id)) return `В паре с «${t.name}» — бесплатно`;
+  if (qty(d.id)) return `«${t.name}» добавлен в пару бесплатно`;
+  return `Выбирается в паре с «${t.name}»`;
+}
 
 function onInput(d, e) {
   const v = e.target.value;
@@ -45,6 +53,9 @@ function onInput(d, e) {
         <div class="dev__text">
           <b>{{ d.name }}</b>
           <p>{{ d.benefit }}</p>
+          <span v-if="twin(d)" class="pair-note" :class="{ free: isFree(state.config, d.id) }">
+            <AppIcon name="layers" :size="14" />{{ pairNote(d) }}
+          </span>
           <span v-if="lockedIn(d) && state.config.package" class="lock-note">
             <AppIcon name="lock" :size="14" />Доступно в пакете «{{ minPackageForGroup(d.group)?.name }}»
           </span>
@@ -190,6 +201,20 @@ h2 {
 
 .locked .dev__text {
   opacity: 0.75;
+}
+
+.pair-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pair-note.free {
+  color: var(--ok);
 }
 
 .lock-note {

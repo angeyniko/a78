@@ -55,11 +55,12 @@ const EMPTY = {
             </header>
             <ul>
               <li v-for="(it, i) in s.items" :key="it.id || i">
-                <span>{{ it.name }}</span>
+                <span>{{ it.name }}<em v-if="it.free" class="free">в паре, бесплатно</em></span>
                 <span class="qty">{{
                   it.onRequest ? 'по запросу'
                   : it.price != null ? formatMoney(it.price, base)
                   : s.id === 'functions' ? 'вкл.'
+                  : it.total != null ? `× ${it.qty} / ${formatMoney(it.total, base)}`
                   : `× ${it.qty}`
                 }}</span>
               </li>
@@ -283,5 +284,12 @@ li {
   .total b {
     font-size: 24px;
   }
+}
+.free {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ok);
 }
 </style>
