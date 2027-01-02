@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { createLeadStore } from './leadStore.js';
 import { createTelegramNotifier } from './telegram.js';
+import { createBitrixNotifier } from './bitrix24.js';
 import { createCatalogStore } from './configurator/catalog.js';
 import { createSalesBot } from './salesBot.js';
 import { buildSpecPdf } from './specPdf.js';
@@ -23,6 +24,8 @@ const log = (msg) => console.log(`[landing] ${new Date().toISOString()} ${msg}`)
 const notify = createTelegramNotifier({ token: env.LANDING_TG_TOKEN, chatId: env.LANDING_TG_CHAT_ID });
 if (!env.LANDING_ADMIN_TOKEN) log('LANDING_ADMIN_TOKEN не задан — просмотр заявок через API выключен');
 if (!notify) log('Telegram не настроен — заявки только сохраняются в файл');
+const crm = createBitrixNotifier({ webhook: env.LANDING_B24_WEBHOOK, assignedById: env.LANDING_B24_ASSIGNED_ID, log });
+log(crm ? 'Битрикс24: заявки передаются лидами в CRM' : 'Битрикс24 не настроен');
 
 const store = createLeadStore(dataDir);
 const makePdf = (lead, currency) => buildSpecPdf(lead, { site, currency });
@@ -40,6 +43,7 @@ const app = createApp({
   distDir: path.join(projectRoot, 'dist'),
   adminToken: env.LANDING_ADMIN_TOKEN,
   notify,
+  crm,
   trustProxy: env.LANDING_TRUST_PROXY === 'true',
   log,
 });

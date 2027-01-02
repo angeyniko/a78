@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { createApp } from './server/app.js';
 import { createLeadStore } from './server/leadStore.js';
 import { createTelegramNotifier } from './server/telegram.js';
+import { createBitrixNotifier } from './server/bitrix24.js';
 import { createCatalogStore } from './server/configurator/catalog.js';
 import { createSalesBot } from './server/salesBot.js';
 import { buildSpecPdf } from './server/specPdf.js';
@@ -37,6 +38,10 @@ function leadsApi() {
         distDir: null,
         adminToken: env.LANDING_ADMIN_TOKEN || 'dev',
         notify: createTelegramNotifier({ token: env.LANDING_TG_TOKEN, chatId: env.LANDING_TG_CHAT_ID }),
+        // В разработке тестовые заявки в CRM не уходят, пока не задано LANDING_B24_DEV=true.
+        crm: env.LANDING_B24_DEV === 'true'
+          ? createBitrixNotifier({ webhook: env.LANDING_B24_WEBHOOK, assignedById: env.LANDING_B24_ASSIGNED_ID, log })
+          : null,
         log,
       });
       server.middlewares.use((req, res, next) => {

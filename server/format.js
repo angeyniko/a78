@@ -1,4 +1,4 @@
-const TYPE_TITLES = {
+export const TYPE_TITLES = {
   consultation: 'Консультация',
   install: 'Установка системы',
   callback: 'Обратный звонок',
@@ -6,7 +6,7 @@ const TYPE_TITLES = {
   configurator: 'Конфигуратор',
   industrial: 'Промышленная автоматизация',
 };
-const CONTACT_TITLES = { call: 'звонок', telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber' };
+export const CONTACT_TITLES = { call: 'звонок', telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber' };
 
 const money = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
