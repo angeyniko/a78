@@ -6,11 +6,12 @@ import { trackGoal } from '../composables/useLead.js';
 
 // Упрощённая модель дома для демонстрации — в реальной системе это данные с контроллеров.
 // Показываем функции пакетов Базовый и Оптима: отопление, кондиционер (ИК), замок, охрана, камера, протечка.
+// temp — уставка отопления, acTemp — до скольких охлаждает кондиционер. У каждой комнаты своё состояние.
 const rooms = reactive([
-  { id: 'living', name: 'Гостиная', ac: true, temp: 22 },
-  { id: 'kitchen', name: 'Кухня', ac: false, temp: 22 },
-  { id: 'bedroom', name: 'Спальня', ac: false, temp: 20 },
-  { id: 'kids', name: 'Детская', ac: false, temp: 21 },
+  { id: 'living', name: 'Гостиная', ac: true, acTemp: 24, temp: 22 },
+  { id: 'kitchen', name: 'Кухня', ac: false, acTemp: 25, temp: 21 },
+  { id: 'bedroom', name: 'Спальня', ac: true, acTemp: 23, temp: 20 },
+  { id: 'kids', name: 'Детская', ac: false, acTemp: 24, temp: 23 },
 ]);
 const home = reactive({ locked: false, guard: false, valveOpen: true, leak: false });
 const activeRoom = ref('living');
@@ -45,6 +46,7 @@ const scenes = [
 
 function runScene(id) {
   touch();
+  cancelTempMessages(); // сценарий сам сообщает о температуре
   activeScene.value = id;
   if (id === 'leave') {
     rooms.forEach((r) => { r.ac = false; r.temp = 18; });
@@ -66,6 +68,30 @@ function runScene(id) {
   }
 }
 
+// Изменение температуры: сообщение в чат через паузу после последнего нажатия (серия кликов — одно сообщение).
+const tempTimers = {};
+function changeTemp(r, delta) {
+  touch();
+  activeScene.value = '';
+  const from = tempTimers[r.id]?.from ?? r.temp;
+  r.temp = Math.min(28, Math.max(16, r.temp + delta));
+  clearTimeout(tempTimers[r.id]?.t);
+  tempTimers[r.id] = {
+    from,
+    t: setTimeout(() => {
+      delete tempTimers[r.id];
+      if (r.temp === from) return;
+      push(r.temp > from ? '🔥' : '🌡', r.name, `отопление — ${r.temp > from ? 'теплее' : 'прохладнее'}, держим ${r.temp}°`);
+    }, 700),
+  };
+}
+function cancelTempMessages() {
+  for (const id of Object.keys(tempTimers)) {
+    clearTimeout(tempTimers[id].t);
+    delete tempTimers[id];
+  }
+}
+
 let leakTimer;
 function simulateLeak() {
   touch();
@@ -82,13 +108,13 @@ function resetLeak() {
   Object.assign(home, { leak: false, valveOpen: true });
   push('✅', 'Ванная', 'протечки нет, вода подана');
 }
-onBeforeUnmount(() => clearTimeout(leakTimer));
+onBeforeUnmount(() => { clearTimeout(leakTimer); cancelTempMessages(); });
 
 function toggleAc(r) {
   touch();
   activeScene.value = '';
   r.ac = !r.ac;
-  push('❄️', r.name, r.ac ? `кондиционер включён, до ${r.temp}°` : 'кондиционер выключен');
+  push('❄️', r.name, r.ac ? `кондиционер включён, охлаждение до ${r.acTemp}°` : 'кондиционер выключен');
 }
 function snapshot() {
   touch();
@@ -188,15 +214,16 @@ const wantThis = () => openLead({
                 :class="{ active: activeRoom === r.id }"
                 @click="activeRoom = r.id"
               >
-                <span class="dot" :class="{ on: r.ac }" />{{ r.name }}
+                <span class="dot" :class="{ on: r.ac }" />{{ r.name }}<small class="tab-temp">{{ r.temp }}°</small>
               </button>
             </div>
 
-            <div class="room">
+            <Transition name="room" mode="out-in">
+            <div :key="room.id" class="room">
               <div class="ctrl">
                 <div class="ctrl__label">
                   <AppIcon name="fan" :class="{ glow: room.ac, spin: room.ac }" />
-                  <div><b>Кондиционер</b><small>{{ room.ac ? `Охлаждение до ${room.temp}° · ИК-модуль` : 'Выключен' }}</small></div>
+                  <div><b>Кондиционер</b><small>{{ room.ac ? `Охлаждение до ${room.acTemp}° · ИК-модуль` : 'Выключен' }}</small></div>
                 </div>
                 <button class="switch" :class="{ on: room.ac }" role="switch" :aria-checked="room.ac" :aria-label="`Кондиционер: ${room.name}`" @click="toggleAc(room)" />
               </div>
@@ -207,12 +234,13 @@ const wantThis = () => openLead({
                   <div><b>Отопление</b><small>Терморегулятор держит температуру</small></div>
                 </div>
                 <div class="stepper">
-                  <button aria-label="Холоднее" @click="touch(); room.temp = Math.max(16, room.temp - 1)">−</button>
+                  <button :aria-label="`Холоднее: ${room.name}`" :disabled="room.temp <= 16" @click="changeTemp(room, -1)">−</button>
                   <span>{{ room.temp }}°</span>
-                  <button aria-label="Теплее" @click="touch(); room.temp = Math.min(28, room.temp + 1)">+</button>
+                  <button :aria-label="`Теплее: ${room.name}`" :disabled="room.temp >= 28" @click="changeTemp(room, 1)">+</button>
                 </div>
               </div>
             </div>
+            </Transition>
           </div>
 
           <div class="devices">
@@ -495,6 +523,11 @@ const wantThis = () => openLead({
   background: var(--fill-2);
   border-radius: 12px;
   padding: 4px;
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .stepper button {
@@ -795,6 +828,29 @@ const wantThis = () => openLead({
 
 .tg__kb button:hover {
   background: #2b3949;
+}
+
+.tab-temp {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.room-enter-active,
+.room-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.room-enter-from {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.room-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
 }
 
 .demo__cta {
